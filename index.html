@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Film and show ratings</title>
+<meta name="claude:search" content="A film and TV ratings comparison tool. It blends critics' scores, audience scores and awards into one score per title, with search by title, actor, genre or director, filters by date, a cinema finder, trailers, free streaming links, and saved and watched lists. It looks like a lit cinema marquee over coloured score tiles. Also a movie tracker, watchlist or review aggregator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Figtree:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#180a0e);--ink:light-dark(#1c0c10,#f9eeee);--soft:light-dark(#f8ecec,#2a141a);--line:light-dark(#e3cfd1,#4a2a32);--mute:light-dark(#6d5257,#c9aab0);--red:#c4122f;--act:light-dark(#b30f2a,#ff8b9a);--crit:light-dark(#c4122f,#ff6d80);--aud:light-dark(#006f7a,#46c3cd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:150px}
+h1,h2,h3,p{margin:0}
+h2{font-size:24px;line-height:1.15;font-weight:800}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button,.btn{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+button:hover,.btn:hover{border-color:var(--act)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--aud);outline-offset:2px}
+input,select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 12px}
+a{color:var(--act)}
+label{display:grid;gap:4px;font-size:14px;font-weight:700}
+.wrap{max-width:1240px;margin:auto;padding-inline:16px}
+header{background:var(--red);color:#fff;padding:18px 0 24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{font-size:20px;font-weight:800}
+.top button{border-color:#fff;background:#fff;color:#8c0b20}
+.sign{background:#fffaf0;color:#141011;border:7px solid #5d0715;border-radius:6px;outline:5px dotted #ffe9b8;outline-offset:-6px;padding:14px 18px 10px}
+.sign button{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #cfc3b0;font:clamp(34px,6.4vw,64px)/1.08 "League Gothic",Impact,sans-serif;text-transform:uppercase}
+.sign button:last-child{border:0}.sign button:focus-visible{outline:3px solid #006f7a}
+.sign span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap{font-size:14px;margin-top:10px}
+nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center}
+nav button{flex:1;max-width:170px;border:0;border-radius:0;min-height:58px;padding:4px 2px;font-size:14px;flex-direction:column;gap:0;border-top:4px solid transparent}
+nav button[aria-current=page]{border-top-color:var(--red);color:var(--act)}
+nav small{font-size:13px;font-weight:500;color:var(--mute)}
+main{padding-block:20px}
+.find{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:10px 2px}.scroll>*{flex:none}
+.fil{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;padding:14px;background:var(--soft);border-radius:8px;margin-block:8px}
+.sum{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:14px}
+.card{display:grid;grid-template-columns:96px minmax(0,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card.on{outline:3px solid var(--aud)}
+.tile{border:0;border-radius:0;color:#fff;flex-direction:column;justify-content:space-between;padding:12px 6px;font-weight:500;font-size:13px;line-height:1.2}
+.tile b{font:400 64px/.9 "League Gothic",Impact,sans-serif}
+.body{padding:12px;display:grid;gap:7px;align-content:start}
+.body h3{font-size:18px;line-height:1.2}
+.link{all:unset;cursor:pointer;font-weight:800}.link:hover{text-decoration:underline}.link:focus-visible{outline:3px solid var(--aud)}
+.m{color:var(--mute);font-size:14px}
+.bar{display:grid;grid-template-columns:var(--w,72px) minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:14px}
+.bar i{height:9px;background:var(--soft);border-radius:5px;overflow:hidden}.bar i::before{content:"";display:block;height:100%;width:var(--v);background:var(--c)}
+.bar b{text-align:right}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts>*{padding:6px 7px;font-size:14px;flex:1 1 auto}
+.pick{flex:0 0 44px!important}
+.empty{background:var(--soft);border-radius:10px;padding:28px 20px;display:grid;gap:12px;justify-items:start}
+#sel{position:fixed;z-index:6;inset:auto 0 58px;background:var(--ink);color:var(--bg);padding:8px 0}
+#sel button{color:var(--ink);padding:6px 10px;font-size:14px}
+#toast{position:fixed;z-index:9;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 14px;width:max-content;max-width:calc(100vw - 32px);display:flex;gap:12px;align-items:center}
+#toast button{min-height:36px;color:var(--ink)}
+#busy{background:var(--aud);color:light-dark(#fff,#06191b);padding:8px 0;position:sticky;top:0;z-index:4}#busy .row{justify-content:space-between;flex-wrap:nowrap}
+#busy button{color:var(--ink)}
+dialog{width:min(760px,100vw);max-width:100vw;max-height:92dvh;margin:auto auto 0;border:0;border-radius:14px 14px 0 0;background:var(--bg);color:var(--ink);padding:0;overflow-y:auto}
+dialog::backdrop{background:#1c0c10b0}
+@media(min-width:760px){dialog{margin:auto;border-radius:14px}}
+.dh{color:#fff;padding:18px;display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.dh h2{font:400 clamp(38px,9vw,60px)/1 "League Gothic",Impact,sans-serif;text-transform:uppercase}
+.dh .n{font:400 76px/.85 "League Gothic",Impact,sans-serif}
+.db{padding:18px;display:grid;gap:20px}.db section{display:grid;gap:8px}.db h3{font-size:18px}
+ul{margin:0;padding-left:20px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px}
+.rank{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:6px}
+.stick{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 18px}
+footer{color:var(--mute);font-size:14px;margin-top:28px;max-width:75ch;display:grid;gap:8px}
+</style></head><body>
+<header><div class="wrap"><div class="top"><h1>Film and show ratings</h1><button id="refresh" data-a="refresh">Get latest</button></div>
+<div class="sign" id="sign"></div><p class="cap" id="cap"></p></div></header>
+<div id="busy" role="status" hidden><div class="wrap row"><span id="busyt"></span><button data-a="stop">Stop</button></div></div>
+<main class="wrap">
+<div id="search">
+<div class="find"><input id="q" type="search" placeholder="Film, show, actor, genre" aria-label="Search"><select id="by" aria-label="Search in"><option value="all">Anything</option><option value="title">Title</option><option value="actor">Actor</option><option value="genre">Genre</option><option value="director">Director</option></select></div>
+<div class="scroll" id="chips"></div>
+<div class="fil" id="fil" hidden>
+<label>Genre<select id="genre"></select></label>
+<label>Year<select id="year"></select></label>
+<label>Released from<input id="from" type="date"></label>
+<label>Released to<input id="to" type="date"></label>
+<label>Actors, separated by commas<input id="actors" list="alist" placeholder="Zendaya, Robert Pattinson"></label><datalist id="alist"></datalist>
+<label>Actor match<select id="match"><option value="any">Any of them</option><option value="all">All together</option></select></label>
+<label>Lowest score to show<input id="min" type="number" min="0" max="100" inputmode="numeric"></label>
+<button data-a="clearf" style="align-self:end">Clear filters</button></div>
+</div>
+<div id="view"></div>
+<footer><p><b>How the score works.</b> Critics is the average of Rotten Tomatoes and Metacritic. Audience is the average of the Rotten Tomatoes audience score, IMDb (out of 100) and a sample of Reddit and social posts. The overall score is halfway between the two, plus half a point per award won, up to 3. For shows, IMDb rates the whole series. If one side has no scores yet, the other is used alone and marked.</p>
+<p>Starting scores were gathered from web reports up to 28 December 2026 and shift over time. “Update scores” on any title checks again. Live searches use your Claude account, and any place you type is included in the search.</p></footer>
+</main>
+<div id="sel" hidden><div class="wrap row"><span id="seln"></span><button data-a="bsave">Save all</button><button data-a="bwatch">Mark watched</button><button data-a="compare">Compare</button><button data-a="bclear">Clear</button></div></div>
+<nav id="nav" aria-label="Sections"></nav>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg" aria-label="Details"></dialog>
+<script src="seed.js"></script>
+<script src="app.js"></script>
+</body></html>
