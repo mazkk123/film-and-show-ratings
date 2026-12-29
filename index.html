@@ -2,24 +2,24 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Film and show ratings</title>
-<meta name="claude:search" content="A film and TV ratings comparison tool. It blends critics' scores, audience scores and awards into one score per title, with search by title, actor, genre or director, filters by date, a cinema finder, trailers, free streaming links, and saved and watched lists. It looks like a lit cinema marquee over coloured score tiles. Also a movie tracker, watchlist or review aggregator.">
+<meta name="claude:search" content="A film and TV ratings comparison tool. It blends critics' scores, audience scores and awards into one score per title, with search by title, actor, genre or director, filters by date, nearby showings with booking links, trailers, free streaming links, a saved list, and a watched diary with personal ratings and notes. It looks like a lit cinema marquee over coloured score tiles. Also a movie tracker, watchlist or review aggregator.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Figtree:wght@400;500;700;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#180a0e);--ink:light-dark(#1c0c10,#f9eeee);--soft:light-dark(#f8ecec,#2a141a);--line:light-dark(#e3cfd1,#4a2a32);--mute:light-dark(#6d5257,#c9aab0);--red:#c4122f;--act:light-dark(#b30f2a,#ff8b9a);--crit:light-dark(#c4122f,#ff6d80);--aud:light-dark(#006f7a,#46c3cd)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#180a0e);--ink:light-dark(#1c0c10,#f9eeee);--soft:light-dark(#f8ecec,#2a141a);--line:light-dark(#e3cfd1,#4a2a32);--mute:light-dark(#6d5257,#c9aab0);--red:#c4122f;--act:light-dark(#b30f2a,#ff8b9a);--crit:light-dark(#c4122f,#ff6d80);--aud:light-dark(#006f7a,#46c3cd);--me:light-dark(#5b2a78,#cda2ea)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:150px}
 h1,h2,h3,p{margin:0}
 h2{font-size:24px;line-height:1.15;font-weight:800}
-button,input,select{font:inherit;font-size:16px;color:inherit}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 button,.btn{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
 button:hover,.btn:hover{border-color:var(--act)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button.pri{background:var(--red);border-color:var(--red);color:#fff}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:3px solid var(--aud);outline-offset:2px}
-input,select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 12px}
+input,select,textarea{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 12px}
 a{color:var(--act)}
 label{display:grid;gap:4px;font-size:14px;font-weight:700}
 .wrap{max-width:1240px;margin:auto;padding-inline:16px}
@@ -56,6 +56,8 @@ main{padding-block:20px}
 .bar b{text-align:right}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts>*{padding:6px 7px;font-size:14px;flex:1 1 auto}
 .pick{flex:0 0 44px!important}
+.mine{display:grid;gap:12px}.stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}label input,label select,label textarea{font-weight:400}@media(min-width:620px){.stars{grid-template-columns:repeat(10,minmax(0,1fr))}}.stars button{padding:4px}.stars button[aria-pressed=true]{background:var(--me);border-color:var(--me);color:light-dark(#fff,#1c0c10)}
+.show{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 0}.show .btn{flex:none}
 .empty{background:var(--soft);border-radius:10px;padding:28px 20px;display:grid;gap:12px;justify-items:start}
 #sel{position:fixed;z-index:6;inset:auto 0 58px;background:var(--ink);color:var(--bg);padding:8px 0}
 #sel button{color:var(--ink);padding:6px 10px;font-size:14px}

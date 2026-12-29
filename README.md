@@ -1,6 +1,6 @@
 # film-and-show-ratings
 
-A web page that compares critics' and audience scores for films and shows, with search, filters, side-by-side comparison, and saved and watched lists. It is plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser.
+A web page that compares critics' and audience scores for films and shows, with search, filters, side-by-side comparison, a saved list, and a watched diary with your own ratings and notes. It is plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser.
 
 ## Files
 
@@ -14,6 +14,6 @@ Critics is the average of Rotten Tomatoes and Metacritic. Audience is the averag
 
 ## What needs Claude
 
-"Get latest", "Update scores", Reddit and social sampling, the cinema finder and direct free links only work when the page runs as a Claude artifact. Elsewhere, search, filters, comparing and links work on the starter catalogue, and lists are saved in that browser only.
+"Get latest", "Update scores", Reddit and social sampling, the cinema finder, nearby showings with booking links, and direct free links only work when the page runs as a Claude artifact. Elsewhere, search, filters, comparing and links work on the starter catalogue, and lists, ratings and notes are saved in that browser only.
 
 Ratings information courtesy of IMDb (https://www.imdb.com). Used with permission. IMDb's data files are for personal and non-commercial use.
