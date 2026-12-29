@@ -8,6 +8,10 @@ A web page that compares critics' and audience scores for films and shows, with 
 - `app.js`: scoring, filters, lists and live search
 - `seed.js`: the starter catalogue of films and shows
 
+## Images and trailers
+
+Each title links to its official trailer on YouTube, which plays inside the page. Stills are loaded from YouTube and belong to their studios.
+
 ## Score
 
 Critics is the average of Rotten Tomatoes and Metacritic. Audience is the average of the Rotten Tomatoes audience score, IMDb and a social sample. The overall score is halfway between the two, plus half a point per award won, up to 3. Starter scores were gathered up to 28 December 2026.
