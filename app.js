@@ -196,7 +196,7 @@ const busy=(m)=>{$('busyt').textContent=m||'';$('busy').hidden=!m;$('refresh').d
 function add(l,id){return l.map(t=>{const y=+yr(t),same=id?cat.get(id):[...cat.values()].find(o=>o.wp?o.wp===t.wp:fold(o.title)===fold(t.title)&&o.type===t.type&&Math.abs(yr(o)-y)<=1);
   const c={...t,checked:today()};if(same){c.id=same.id;if(seedIds.has(same.id)){for(const k of['title','date','genres','about','why','cast','director','awards'])if(same[k]?.length)delete c[k];if(same.type==='show'){delete c.rt;delete c.mc}}}else{c.id=idOf(t);if(cat.has(c.id))c.id+='-'+String(t.q||'2').toLowerCase()}const n=put(c);if(!seedIds.has(n.id)&&(!same||mem['t/'+n.id]))store('t/'+n.id,n);return n})}
 async function run(msg,fn){if(ctl){toast('One search at a time. Stop the current one first.');return null}const c=ctl={};busy(msg);
- try{const r=await fn();return ctl===c?r:null}catch(e){if(ctl===c)toast(/429/.test(e.message)?'Wikipedia is busy. Wait a minute and try again.':'That search didn’t get through. Check your connection and try again.');return null}finally{if(ctl===c){ctl=null;busy()}}}
+ try{const r=await fn();return ctl===c?r:null}catch(e){if(ctl===c)toast(e.message==='map'?'The map service is busy. Try again in a minute, or use the Google links.':navigator.onLine===false?'You’re offline. Your lists still work.':'Wikipedia is busy just now. Wait a minute and try again.');return null}finally{if(ctl===c){ctl=null;busy()}}}
 async function find(msg,q,keep,then,opts){const r=await run(msg,()=>WIKI.search(q,opts));if(!r)return;const n=add(r.filter(t=>t.date&&keep(t)));if(n.length&&then)then(n);draw();toast(n.length?`${n.length} title${n.length>1?'s':''} found.`:'Nothing found on Wikipedia.')}
 const again=id=>{draw();if($('dlg').open&&cur===id)detail(id)};
 

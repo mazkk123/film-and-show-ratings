@@ -45,5 +45,5 @@ async function extras(list,tries){const L=list.filter(t=>/^Q\d+$/.test(t.q));if(
  for(const x of won){const t=by.get(id(x));(t.awards||=[]).push({n:x.w.value,w:+x.n.value})}
  const big=n=>/academy award/i.test(n)?0:/golden globe|bafta|emmy|palme|golden lion|golden bear/i.test(n)?1:2;for(const t of L)if(t.awards)t.awards=t.awards.sort((a,b)=>big(a.n)-big(b.n)||a.n.localeCompare(b.n)).slice(0,10);return list}
 async function search(q,{type='all',limit=12}={}){const box=type==='film'?'hastemplate:"Infobox film"':type==='show'?'hastemplate:"Infobox television"':'hastemplate:"Infobox film|Infobox television"';
- const r=await api({list:'search',srsearch:`${q} ${box}`,srlimit:limit,srprop:''},2),t=(r.query?.search||[]).map(x=>x.title);if(!t.length)return[];const out=[];for(let i=0;i<t.length;i+=20)out.push(...await pages(t.slice(i,i+20),2));out.sort((a,b)=>t.indexOf(a.wp)-t.indexOf(b.wp));try{await extras(out)}catch{}return out}
+ const r=await api({list:'search',srsearch:`${q} ${box}`,srlimit:limit,srprop:''},3),t=(r.query?.search||[]).map(x=>x.title);if(!t.length)return[];const out=[];for(let i=0;i<t.length;i+=20)out.push(...await pages(t.slice(i,i+20),3));out.sort((a,b)=>t.indexOf(a.wp)-t.indexOf(b.wp));try{await extras(out)}catch{}return out}
 return{api,sparql,pages,extras,search,parse,GRADE,wait,agent:h=>opts={headers:h}}})();
