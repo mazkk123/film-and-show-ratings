@@ -1,23 +1,28 @@
-# film-and-show-ratings
+# Film and show ratings
 
-A web page that compares critics' and audience scores for films and shows, with search, filters, side-by-side comparison, a saved list, and a watched diary with your own ratings and notes. It is plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser.
+A web page that compares critics' and audience scores for films and shows: https://mazkk123.github.io/film-and-show-ratings/
+
+It has search, combined filters, side-by-side comparison, best and worst rankings, trailers, nearby cinemas, a saved list, and a watched diary with your own ratings and notes. It is plain HTML, CSS and JavaScript with no accounts, keys or server.
 
 ## Files
 
 - `index.html`: page and styles
-- `app.js`: scoring, filters, lists and live search
-- `seed.js`: the starter catalogue of films and shows
+- `app.js`: scoring, filters, lists, search and cinemas
+- `wiki.js`: reads films and shows from Wikipedia and Wikidata, for both the page and the daily build
+- `seed.js`: a small hand-checked starter catalogue
+- `scripts/build.mjs`: builds `data/titles.json`
+- `.github/workflows/refresh.yml`: runs the build every day and commits the result
 
-## Images and trailers
-
-Each title links to its official trailer on YouTube, which plays inside the page. Stills are loaded from YouTube and belong to their studios.
+To run it on your computer: `python3 -m http.server`, then open http://localhost:8000. To rebuild the catalogue: `node scripts/build.mjs` (Node 22).
 
 ## Score
 
-Critics is the average of Rotten Tomatoes and Metacritic. Audience is the average of the Rotten Tomatoes audience score, IMDb and a social sample. The overall score is halfway between the two, plus half a point per award won, up to 3. Starter scores were gathered up to 28 December 2026.
+Critics is the average of Rotten Tomatoes and Metacritic. Audience is the average of whichever exist of the Rotten Tomatoes audience score, IMDb, TVmaze and CinemaScore. The overall score is halfway between the two, plus half a point per award won, up to 3.
 
-## What needs Claude
+## Your data
 
-"Get latest", "Update scores", Reddit and social sampling, the cinema finder, nearby showings with booking links, and direct free links only work when the page runs as a Claude artifact. Elsewhere, search, filters, comparing and links work on the starter catalogue, and lists, ratings and notes are saved in that browser only.
+Lists, ratings and notes stay in your browser. "Back up or move my lists" on the Saved and Watched pages copies them as a link.
 
-Ratings information courtesy of IMDb (https://www.imdb.com). Used with permission. IMDb's data files are for personal and non-commercial use.
+## Sources
+
+Facts, scores and summaries come from Wikipedia (CC BY-SA) and Wikidata (CC0). Show ratings and artwork come from TVmaze (CC BY-SA). Cinemas are © OpenStreetMap contributors (ODbL). Trailers, stills and posters belong to their studios. A few starting ratings are courtesy of IMDb, whose data is for personal and non-commercial use.
