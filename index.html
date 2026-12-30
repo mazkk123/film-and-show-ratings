@@ -2,7 +2,9 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Film and show ratings</title>
-<meta name="claude:search" content="A film and TV ratings comparison tool. It blends critics' scores, audience scores and awards into one score per title, with search suggestions, filters that combine categories, actors, years, dates and scores, nearby showings with booking links, trailers, free streaming links, a saved list, and a watched diary with personal ratings and notes. Titles sit in rows by category with stills and trailers, under a lit cinema marquee. Also a movie tracker, watchlist or review aggregator.">
+<meta name="description" content="Compare critics’ and audience scores for films and shows, find cinemas near you, watch trailers and keep a watched diary.">
+<meta name="apple-mobile-web-app-title" content="Film ratings"><meta name="theme-color" content="#c4122f">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Figtree:wght@400;500;700;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#180a0e);--ink:light-dark(#1c0c10,#f9eeee);--soft:light-dark(#f8ecec,#2a141a);--line:light-dark(#e3cfd1,#4a2a32);--mute:light-dark(#6d5257,#c9aab0);--red:#c4122f;--act:light-dark(#b30f2a,#ff8b9a);--crit:light-dark(#3b4a94,#a8b6ff);--good:light-dark(#00703c,#62d49a);--mid:light-dark(#8a5a00,#efb95c);--bad:light-dark(#b30f2a,#ff8b9a);--aud:light-dark(#006f7a,#46c3cd);--me:light-dark(#5b2a78,#cda2ea)}
@@ -46,7 +48,7 @@ main{padding-block:20px}
 .plain{border-color:transparent;background:none;color:var(--act);text-decoration:underline}
 .sort{display:flex;align-items:center;gap:8px}.sort select{width:auto;max-width:190px}
 .num{text-align:right;color:var(--mute);font-size:13px;line-height:1.1;flex:none}.num b{display:block;font:400 46px/.9 "League Gothic",Impact,sans-serif}
-.sm{font-size:14px}.tag{font-size:14px;font-weight:700;color:var(--aud)}.end{margin-top:18px}
+.sm{font-size:14px}.tag{font-size:14px;font-weight:700;color:var(--aud)}.end{margin-top:18px}.carry p{margin-bottom:10px}.carry .find{margin-top:10px}
 #fil{display:grid;gap:20px}#fil h3{font-size:16px;margin-bottom:8px}.fh{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 .opts{display:flex;flex-wrap:wrap;gap:8px}.opts .seg{width:100%}.opt{padding:6px 12px;font-weight:500}.opt small{color:var(--mute)}.opt[aria-pressed=true]{font-weight:700}.opt[aria-pressed=true] small{color:inherit}form+.opts{margin-top:8px}
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;padding:6px 4px;font-size:15px}.seg button+button{border-left:1px solid var(--line)}
@@ -70,7 +72,7 @@ html{scroll-padding-top:76px}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts>*{padding:6px 7px;font-size:14px;flex:1 1 auto}
 .mine{display:grid;gap:12px}.stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}label input,label select,label textarea{font-weight:400}@media(min-width:620px){.stars{grid-template-columns:repeat(10,minmax(0,1fr))}}.stars button{padding:4px}.stars button[aria-pressed=true]{background:var(--me);border-color:var(--me);color:light-dark(#fff,#1c0c10)}
 .show{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 0}.show .btn{flex:none}
-.shot,button.shot{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:8px;overflow:hidden;background:#1c0c10;min-height:0;color:#fff;text-decoration:none}.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shot,button.shot{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:8px;overflow:hidden;background:#1c0c10;min-height:0;color:#fff;text-decoration:none}.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shot img.poster{object-fit:contain;background:#1c0c10}
 .ph{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center;font:400 30px/1 "League Gothic",Impact,sans-serif;text-transform:uppercase}
 .play{position:absolute;left:10px;bottom:10px;width:40px;height:40px;border-radius:50%;background:var(--red)}.play::after{content:"";position:absolute;left:15px;top:11px;border:9px solid transparent;border-left:14px solid #fff;border-right:0}
 .shelf{margin-bottom:22px}.shelf .sum{margin:0 0 8px}.shelf h3,.rank h3{font-size:20px}
@@ -110,8 +112,9 @@ footer{color:var(--mute);font-size:14px;margin-top:28px;max-width:75ch;display:g
 <div class="wrap" id="page"><aside id="side" aria-label="Filters"></aside>
 <main>
 <div id="view"></div>
-<footer><p><b>How the score works.</b> Critics is the average of Rotten Tomatoes and Metacritic. Audience is the average of the Rotten Tomatoes audience score, IMDb (out of 100) and a sample of Reddit and social posts. The overall score is halfway between the two, plus half a point per award won, up to 3. For shows, IMDb rates the whole series. If one side has no scores yet, the other is used alone and marked.</p>
-<p>Starting scores were gathered from web reports up to 28 December 2026 and shift over time. “Update scores” on any title checks again. Live searches use your Claude account, and any place you type is included in the search. Stills come from each title’s official trailer and belong to their studios.</p></footer>
+<footer><p><b>How the score works.</b> Critics is the average of Rotten Tomatoes and Metacritic. Audience is the average of whichever of these exist: the Rotten Tomatoes audience score, IMDb, TVmaze and CinemaScore. The overall score is halfway between the two, plus half a point per award won, up to 3. If one side has no scores yet, the other is used alone and marked.</p>
+<p>New titles and scores are gathered every day. <span id="stamp"></span> Your lists and diary stay in this browser.</p>
+<p>Facts, scores and summaries come from <a href="https://www.wikipedia.org/">Wikipedia</a> (CC BY-SA) and <a href="https://www.wikidata.org/">Wikidata</a>; show ratings and artwork from <a href="https://www.tvmaze.com/">TVmaze</a> (CC BY-SA); cinemas © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Trailers, stills and posters belong to their studios.</p></footer>
 </main></div>
 <div id="sel" hidden><div class="wrap row"><span id="seln" role="status"></span><button data-a="bsave" data-n="1">Save</button><button data-a="bwatch" data-n="1">Mark seen</button><button data-a="compare" data-n="2">Compare</button><button data-a="bclear">Done</button></div></div>
 <div id="toast" role="status" hidden></div>
@@ -127,5 +130,6 @@ footer{color:var(--mute);font-size:14px;margin-top:28px;max-width:75ch;display:g
 </div></div><div class="stick"><button class="pri" id="showing" data-a="fdone"></button></div></dialog>
 <dialog id="dlg" aria-label="Details"></dialog>
 <script src="seed.js"></script>
+<script src="wiki.js"></script>
 <script src="app.js"></script>
 </body></html>

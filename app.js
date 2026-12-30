@@ -8,7 +8,7 @@ const nice=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(d+'T12:00').toLocaleDateStrin
 const web=u=>{try{const x=new URL(u);return x.protocol==='https:'?x.href:''}catch{return ''}};
 
 // ---- state
-const F0={q:'',by:'all',kind:'all',genres:[],gm:'any',years:[],actors:[],match:'any',min:0,from:'',to:'',near:false,won:false,fresh:false,sort:'high'};
+const F0={q:'',by:'all',kind:'all',genres:[],gm:'any',years:[],actors:[],match:'any',min:0,from:'',to:'',won:false,fresh:false,sort:'high'};
 const uniq=a=>[...new Set(a)],words=v=>uniq((Array.isArray(v)?v:String(v||'').split(',')).map(x=>String(x).trim()).filter(Boolean));
 // reads filters saved by any version of the page: earlier ones kept one genre, one year and a comma list of actors
 const fix=o=>{o=o||{};const n={};for(const k in F0)n[k]=k in o?o[k]:F0[k];n.genres=words(o.genres??o.genre);n.years=words(o.years??o.year);n.actors=words(o.actors);n.min=+o.min||0;return n};
@@ -16,28 +16,25 @@ let view=LS.get('view','find'),group=LS.get('group','actor'),rows=LS.get('rows',
 const FS={},was=LS.get('fs',null),slot=()=>['saved','watched'].includes(view)?view:'find';
 for(const k of['find','saved','watched'])FS[k]=fix(was?was[k]:k==='find'?LS.get('filters',{}):{});
 let F=FS[slot()];const setF=f=>{F=FS[slot()]=fix(f);shown=30};
-let D={},books=LS.get('books',{}),region=LS.get('region',''),near=LS.get('near',null),shown=30;
+let D={},region=LS.get('region',''),near=LS.get('near2',null),shown=30;
 const cat=new Map(),marks={},picked=new Set(),pending=LS.get('pending',{});
-let titles=null,saves=null,sample=null,canSearch=null,ctl=null,cur=null,err='';
+let ctl=null,cur=null,updated='';
 
 function put(t){const id=t.id||idOf(t),o=cat.get(id)||{};const n={...o,id};for(const k in t)if(t[k]!=null&&t[k]!==''&&!(Array.isArray(t[k])&&!t[k].length))n[k]=t[k];n.cast||=[];n.genres||=[];n.awards||=[];cat.set(id,n);return n}
-SEED.forEach(put);
+SEED.forEach(put);const seedIds=new Set(cat.keys());
 
 // ---- scoring
 const avg=a=>{a=a.filter(x=>typeof x==='number');return a.length?a.reduce((x,y)=>x+y)/a.length:null};
-function sc(t){const c=avg([t.rt,t.mc]),a=avg([t.ra,t.im==null?null:t.im*10,t.soc]),b=Math.min(3,t.awards.reduce((s,x)=>s+(x.w||0)*.5,0)),m=avg([c,a]);
+function sc(t){const c=avg([t.rt,t.mc]),a=avg([t.ra,t.im==null?null:t.im*10,t.tvm==null?null:t.tvm*10,WIKI.GRADE[t.cs]??null]),b=Math.min(3,t.awards.reduce((s,x)=>s+(x.w||0)*.5,0)),m=avg([c,a]);
  return{c,a,b,all:m==null?null:Math.min(100,Math.round(m+b)),only:c==null&&a!=null?'audience only':a==null&&c!=null?'critics only':''}}
 const WORD=[[85,'Loved','good'],[70,'Well liked','good'],[55,'Mixed','mid'],[40,'Weak','bad'],[0,'Poor','bad']],verdict=n=>n==null?['','No score yet','']:WORD.find(w=>n>=w[0]);
 const HUE={Horror:'#7a1230','Science fiction':'#00616e',Comedy:'#b0430f',Drama:'#5b2a78',Action:'#a80f2a',Adventure:'#1f5f3c',Animation:'#a81e6c',Documentary:'#4a4744',Romance:'#a81e6c',Family:'#a81e6c',Thriller:'#33406e',Fantasy:'#1f5f3c',Mystery:'#33406e'};
 const hue=t=>HUE[t.genres.find(g=>HUE[g])]||'#5b2a78';
 
-// ---- storage: every change waits in pending until the account store accepts it
-let flushing=false;
-async function flush(){if(flushing||!saves)return;flushing=true;
- try{for(const k of Object.keys(pending)){const v=pending[k],s=JSON.stringify(v);await(k[0]==='m'?saves:titles).doc(k.slice(2)).set(JSON.parse(s));if(JSON.stringify(pending[k])===s){delete pending[k];LS.set('pending',pending)}}}
- catch(e){toast('Kept on this device for now. Could not reach your account storage.')}flushing=false}
-function store(k,v){pending[k]=v;LS.set('pending',pending);flush()}
-function overlay(){for(const k in pending){if(k[0]==='m')marks[k.slice(2)]=pending[k];else put(pending[k])}}
+// ---- storage: lists, ratings, diary entries and titles found by search stay in this browser
+const mem=LS.get('pending',{});
+function store(k,v){mem[k]=v;LS.set('pending',mem)}
+function overlay(){for(const k in mem){const i=k.slice(2);if(k[0]==='m')marks[i]=mem[k];else if(!cat.has(i))put(mem[k])}}
 overlay();
 function mark(ids,ch){const old=ids.map(i=>[i,{...(marks[i]||{saved:false,watched:false})}]);
  for(const i of ids){const n={...(marks[i]||{saved:false,watched:false}),...ch,at:Date.now()};marks[i]=n;store('m/'+i,n)}draw();return old}
@@ -47,26 +44,25 @@ const isS=t=>!!marks[t.id]?.saved,isW=t=>!!marks[t.id]?.watched;
 
 // ---- links
 const yt=t=>web(t.trailer)&&/^https:\/\/(www\.|m\.)?(youtube\.com\/watch|youtu\.be\/)/.test(t.trailer)?t.trailer:'https://www.youtube.com/results?search_query='+enc(t.title+' '+yr(t)+' official trailer');
-const IN=!!window.claude?.use;// Claude's viewer blocks remote pictures and players, so it uses the page's own stills
-const vid=t=>(yt(t).match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1]||'';
-const still=t=>{const v=t.pic||(IN?'':vid(t));return v?`<img alt="" loading="lazy" width="640" height="360" data-pic="${esc(v)}" src="${IN?'img/'+esc(v)+'.jpg':'https://i.ytimg.com/vi/'+esc(v)+'/maxresdefault.jpg'}">`:''};
+const vid=t=>(yt(t).match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1]||t.pic||'';
+const still=t=>{const v=vid(t);return v?`<img alt="" loading="lazy" width="640" height="360" data-pic="${esc(v)}" src="https://i.ytimg.com/vi/${esc(v)}/maxresdefault.jpg">`:web(t.poster)?`<img class="poster" alt="" loading="lazy" src="${esc(web(t.poster))}">`:''};
 const shot=t=>{const i=`<span class="ph" style="background:${hue(t)}">${esc(t.title)}</span>${still(t)}<span class="play" aria-hidden="true"></span>`,l=`aria-label="Play trailer for ${esc(t.title)}"`;
- return IN||!vid(t)?`<a class="shot" target="_blank" rel="noopener" href="${esc(yt(t))}" ${l}>${i}</a>`:`<button class="shot" data-a="play" data-id="${esc(t.id)}" ${l}>${i}</button>`};
+ return !vid(t)?`<a class="shot" target="_blank" rel="noopener" href="${esc(yt(t))}" ${l}>${i}</a>`:`<button class="shot" data-a="play" data-id="${esc(t.id)}" ${l}>${i}</button>`};
 const google=t=>'https://www.google.com/search?q='+enc(t.title+' '+yr(t)+' '+(t.type==='show'?'tv series':'film'));
 const A=(u,l)=>`<a class="btn" target="_blank" rel="noopener" href="${esc(u)}">${esc(l)}</a>`;
-const links=t=>[[google(t),'Google'],[t.imdb&&/^tt\d+$/.test(t.imdb)?'https://www.imdb.com/title/'+t.imdb+'/':'https://www.imdb.com/find/?q='+enc(t.title),'IMDb'],['https://www.rottentomatoes.com/search?search='+enc(t.title),'Rotten Tomatoes'],['https://www.metacritic.com/search/'+enc(t.title)+'/','Metacritic'],['https://www.reddit.com/search/?q='+enc(t.title+' '+yr(t)+' discussion'),'Reddit'],['https://letterboxd.com/search/'+enc(t.title)+'/','Letterboxd'],['https://en.wikipedia.org/w/index.php?search='+enc(t.title+' '+yr(t)+' '+(t.type==='show'?'series':'film')),'Wikipedia']];
+const links=t=>[[google(t),'Google'],[t.imdb&&/^tt\d+$/.test(t.imdb)?'https://www.imdb.com/title/'+t.imdb+'/':'https://www.imdb.com/find/?q='+enc(t.title),'IMDb'],[/^(m|tv)\/[\w-]+(\/s\d+)?$/.test(t.rtid)?'https://www.rottentomatoes.com/'+t.rtid:'https://www.rottentomatoes.com/search?search='+enc(t.title),'Rotten Tomatoes'],[/^(movie|tv)\/[\w!+-]+$/.test(t.mcid)?'https://www.metacritic.com/'+t.mcid+'/':'https://www.metacritic.com/search/'+enc(t.title)+'/','Metacritic'],...(web(t.tvurl)?[[web(t.tvurl),'TVmaze']]:[]),['https://www.reddit.com/search/?q='+enc(t.title+' '+yr(t)+' discussion'),'Reddit'],['https://letterboxd.com/search/'+enc(t.title)+'/','Letterboxd'],[t.wp?'https://en.wikipedia.org/wiki/'+enc(t.wp.replace(/ /g,'_')):'https://en.wikipedia.org/w/index.php?search='+enc(t.title+' '+yr(t)+' '+(t.type==='show'?'series':'film')),'Wikipedia']];
 const free=t=>[['https://tubitv.com/search/'+enc(t.title),'Tubi'],['https://watch.plex.tv/search?q='+enc(t.title),'Plex'],['https://www.youtube.com/results?search_query='+enc(t.title+' full movie free with ads'),'YouTube free'],['https://www.kanopy.com/','Kanopy (library card)'],['https://archive.org/search?query='+enc(t.title)+'&and[]=mediatype%3A%22movies%22','Internet Archive'],['https://www.justwatch.com/us/search?q='+enc(t.title),'JustWatch']];
 
 // ---- filtering
 const has=(l,q)=>l.some(x=>fold(x).includes(q)),fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-const nearHit=t=>near?.cinemas?.filter(c=>c.films.some(f=>fold(f.title)===fold(t.title)))||[];
+const inYear=(t,y)=>y.endsWith('s')?yr(t).slice(0,3)===y.slice(0,3):yr(t)===y;
 function pass(t,f){const q=fold(f.q);
  if(view==='saved'&&!isS(t)||view==='watched'&&!isW(t))return false;
  if(q){const p={title:[t.title],actor:t.cast,genre:t.genres,director:[t.director||'']};if(!has(f.by==='all'?Object.values(p).flat():p[f.by],q))return false}
  const g=x=>t.genres.includes(x),a=x=>has(t.cast,fold(x)),d=t.date||'';
- return!(f.kind!=='all'&&t.type!==f.kind||f.genres.length&&!(f.gm==='all'?f.genres.every(g):f.genres.some(g))||f.years.length&&!f.years.includes(yr(t))
+ return!(f.kind!=='all'&&t.type!==f.kind||f.genres.length&&!(f.gm==='all'?f.genres.every(g):f.genres.some(g))||f.years.length&&!f.years.some(y=>inYear(t,y))
   ||f.actors.length&&!(f.match==='all'?f.actors.every(a):f.actors.some(a))||f.from&&d<f.from||f.to&&(d||'9')>f.to
-  ||f.min&&(sc(t).all??-1)<f.min||f.near&&!nearHit(t).length||f.won&&!t.awards.some(x=>x.w)||f.fresh&&isW(t))}
+  ||f.min&&(sc(t).all??-1)<f.min||f.won&&!t.awards.some(x=>x.w)||f.fresh&&isW(t))}
 const count=f=>{let n=0;for(const t of cat.values())if(pass(t,f))n++;return n};
 // every filter in force, each with the filters that remain once it is taken off
 function applied(){const o=[],w=(k,v)=>({...F,[k]:Array.isArray(F[k])?F[k].filter(x=>x!==v):F0[k]}),add=(k,v,l)=>o.push({k,v,l,f:w(k,v)});
@@ -74,7 +70,7 @@ function applied(){const o=[],w=(k,v)=>({...F,[k]:Array.isArray(F[k])?F[k].filte
  if(F.kind!=='all')add('kind','',F.kind==='film'?'Films':'Shows');
  F.genres.forEach(v=>add('genres',v,v));F.actors.forEach(v=>add('actors',v,v));F.years.forEach(v=>add('years',v,v));
  if(F.from)add('from','','From '+nice(F.from));if(F.to)add('to','','Up to '+nice(F.to));
- if(F.min)add('min','','Score '+F.min+'+');if(F.near)add('near','','In cinemas near '+(near?.place||'me'));if(F.won)add('won','','Award winners');if(F.fresh)add('fresh','','Not seen yet');return o}
+ if(F.min)add('min','','Score '+F.min+'+');if(F.won)add('won','','Award winners');if(F.fresh)add('fresh','','Not seen yet');return o}
 function list(){const L=[...cat.values()].filter(t=>pass(t,F));
  const s=t=>sc(t).all,gap=t=>{const x=sc(t);return x.c==null||x.a==null?-1:Math.abs(x.c-x.a)};
 const by={high:(a,b)=>(s(b)??-1)-(s(a)??-1),low:(a,b)=>(s(a)??999)-(s(b)??999),new:(a,b)=>(b.date||'').localeCompare(a.date||''),old:(a,b)=>(a.date||'9').localeCompare(b.date||'9'),gap:(a,b)=>gap(b)-gap(a),mine:(a,b)=>(my(b)?.r??-1)-(my(a)?.r??-1)||(my(b)?.date||'').localeCompare(my(a)?.date||''),hype:(a,b)=>!!b.lowHype-!!a.lowHype||(s(a)??999)-(s(b)??999)};
@@ -82,11 +78,11 @@ const by={high:(a,b)=>(s(b)??-1)-(s(a)??-1),low:(a,b)=>(s(a)??999)-(s(b)??999),n
 
 // ---- drawing
 const bar=(l,v,c,w)=>`<div class="bar" style="--v:${v==null?0:Math.round(v)}%;--c:var(--${c})${w?';--w:'+w:''}"><span>${esc(l)}</span><i></i><b>${v==null?'–':Math.round(v)}</b></div>`;
-function card(t){const s=sc(t),n=nearHit(t).length,won=t.awards.some(a=>a.w),i=esc(t.id),on=picked.has(t.id);
+function card(t){const s=sc(t),won=t.awards.some(a=>a.w),i=esc(t.id),on=picked.has(t.id);
  return `<article class="card ${on?'on':''}">${shot(t)}<div class="head"><div><h3><button class="link" data-a="open" data-id="${i}">${esc(t.title)}</button></h3>
  <p class="m">${esc([t.type==='show'?'Show':'Film',yr(t),t.note].filter(Boolean).join(' · '))}</p><p class="m">${esc(t.genres.slice(0,2).join(', '))}</p></div><p class="num"><b class="${verdict(s.all)[2]}">${s.all??'?'}</b><span>${verdict(s.all)[1]}${s.only?', '+s.only:''}</span></p></div>
  <div class="body">${bar('Critics',s.c,'crit')}${bar('Audience',s.a,'aud')}${my(t)?.r?bar('Me',my(t).r*10,'me'):''}
- <p class="m">${esc(t.cast.slice(0,3).join(', '))}</p>${won||n?`<p class="tag">${[won?'Award winner':'',n?`At ${n} cinema${n>1?'s':''} near you`:''].filter(Boolean).join(' · ')}</p>`:''}
+ <p class="m">${esc(t.cast.slice(0,3).join(', '))}</p>${won?'<p class="tag">Award winner</p>':''}
  ${my(t)?`<p class="sm">${esc(['Seen '+nice(my(t).date),my(t).where].filter(Boolean).join(', '))}${my(t).note?`<br>“${esc(my(t).note.length>140?my(t).note.slice(0,140)+'…':my(t).note)}”`:''}</p>`:''}
  ${['low','hype'].includes(F.sort)&&(t.lowHype||t.why)?`<p class="sm"><b>Why:</b> ${esc(t.lowHype||t.why)}</p>`:''}
  <div class="acts">${picking?`<button data-a="pick" data-id="${i}" aria-pressed="${on}">${on?'Selected':'Select'}</button>`:`<button data-a="save" data-id="${i}" aria-pressed="${isS(t)}">${isS(t)?'Saved':'Save'}</button><button data-a="watch" data-id="${i}" aria-pressed="${isW(t)}">${isW(t)?'Seen':'Seen it'}</button><button data-a="open" data-id="${i}">Details</button>`}</div></div></article>`}
@@ -101,15 +97,15 @@ const chip=(a,v,l,on)=>`<button data-a="${a}" data-v="${v}" aria-pressed="${on}"
 const opt=(k,v,l,n,on,a='tg')=>`<button class="opt" data-a="${a}" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on}" ${!n&&!on?'disabled':''}>${esc(l)} <small>${n}</small></button>`;
 const either=(k,l)=>`<div class="seg" role="group" aria-label="${l}">${[['any','Any of these'],['all','All together']].map(([v,t])=>`<button data-a="set" data-k="${k}" data-v="${v}" aria-pressed="${F[k]===v}">${t}</button>`).join('')}</div>`;
 function panel(){const c=[...cat.values()],inView=c.filter(t=>pass(t,F0)),A=applied();
- const G=uniq(inView.flatMap(t=>t.genres).concat(F.genres)).sort(),Y=uniq(inView.map(yr).filter(Boolean).concat(F.years)).sort().reverse();
+ const G=uniq(inView.flatMap(t=>t.genres).concat(F.genres)).sort(),now=+today().slice(0,4),Y=uniq(inView.map(yr).filter(Boolean).map(y=>+y>now-6?y:y.slice(0,3)+'0s').concat(F.years)).sort((a,b)=>b.localeCompare(a));
  $('p-kind').innerHTML=[['all','All'],['film','Films'],['show','Shows']].map(([v,l])=>`<button data-a="set" data-k="kind" data-v="${v}" aria-pressed="${F.kind===v}">${l}</button>`).join('');
  $('p-genre').innerHTML=G.map(g=>opt('genres',g,g,count({...F,genres:F.gm==='all'?uniq([...F.genres,g]):[g]}),F.genres.includes(g))).join('')+(F.genres.length>1?either('gm','Match categories'):'');
  const q=fold($('aq').value),n=new Map();for(const t of c)if(pass(t,{...F,actors:F.match==='all'?F.actors:[]}))for(const a of t.cast)n.set(a,(n.get(a)||0)+1);
  const names=[...n].filter(x=>!F.actors.includes(x[0])&&(!q||fold(x[0]).includes(q))).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,q?8:5);
- $('p-actor').innerHTML=F.actors.map(a=>opt('actors',a,a,count({...F,actors:[a]}),true)).join('')+names.map(([a,k])=>opt('actors',a,a,k,false)).join('')+(q&&!names.length?`<button class="opt" data-a="addactor">Add “${esc($('aq').value.trim())}” and search the web</button>`:'')+(F.actors.length>1?either('match','Match actors'):'');
+ $('p-actor').innerHTML=F.actors.map(a=>opt('actors',a,a,count({...F,actors:[a]}),true)).join('')+names.map(([a,k])=>opt('actors',a,a,k,false)).join('')+(q&&!names.length?`<button class="opt" data-a="addactor">Add “${esc($('aq').value.trim())}” and search Wikipedia</button>`:'')+(F.actors.length>1?either('match','Match actors'):'');
  $('p-year').innerHTML=Y.map(y=>opt('years',y,y,count({...F,years:[y]}),F.years.includes(y))).join('');
  $('p-score').innerHTML=[0,50,60,70,80,90].map(m=>`<button data-a="set" data-k="min" data-v="${m}" aria-pressed="${F.min===m}">${m?m+'+':'Any'}</button>`).join('');
- $('p-more').innerHTML=opt('won','1','Award winners',count({...F,won:true}),F.won,'flip')+(view!=='watched'?opt('fresh','1','Not seen yet',count({...F,fresh:true}),F.fresh,'flip'):'')+(near?opt('near','1','In cinemas near '+near.place,count({...F,near:true}),F.near,'flip'):'');
+ $('p-more').innerHTML=opt('won','1','Award winners',count({...F,won:true}),F.won,'flip')+(view!=='watched'?opt('fresh','1','Not seen yet',count({...F,fresh:true}),F.fresh,'flip'):'');
  for(const k of['q','from','to'])if(document.activeElement!==$(k)&&$(k).value!==F[k])$(k).value=F[k];
  const m=count(F);$('showing').textContent=m?`Show ${m} title${m===1?'':'s'}`:'No matches yet';$('fopen').innerHTML='Filters'+(A.length?` <b>${A.length}</b>`:'');$('fclear').hidden=!A.length}
 function suggest(){const q=fold(F.q),o=$('sug');if(q.length<2||document.activeElement!==$('q')||F.by!=='all'){o.hidden=true;return}
@@ -132,24 +128,29 @@ function draw(){
  document.querySelectorAll('.rail,.quick').forEach(x=>{if(pos[x.ariaLabel])x.scrollLeft=pos[x.ariaLabel]});
  if(was&&!el.isConnected){const same=[...(box||document).querySelectorAll('[data-a]')].find(b=>['a','k','v','id'].every(k=>b.dataset[k]===was[k]));same?.focus({preventScroll:true})}}
 function drawList(A){const L=list(),R=view==='find'&&!A.length&&rows&&!picking&&L.length,q=(k,v,l)=>(k==='kind'?F.kind!=='all':k==='min'?F.min:F[k])?'':`<button data-a="${v===''?'flip':'set'}" data-k="${k}" data-v="${v}" aria-pressed="${v===''?F[k]:F[k]===(k==='min'?+v:v)}">${esc(l)}</button>`;
- const quick=`<div class="quick" role="group" aria-label="Quick filters">${[['p-genre','Category'],['aq','Actor'],['p-year','Year']].map(([v,l])=>`<button class="jump" data-a="fopen" data-v="${v}">${l} <span aria-hidden="true">▾</span></button>`).join('')}${q('kind','film','Films')}${q('kind','show','Shows')}${q('min',80,'Score 80+')}${q('won','','Award winners')}${view==='watched'?'':q('fresh','','Not seen yet')}${near?q('near','','Near '+near.place):''}</div>`;
+ const quick=`<div class="quick" role="group" aria-label="Quick filters">${[['p-genre','Category'],['aq','Actor'],['p-year','Year']].map(([v,l])=>`<button class="jump" data-a="fopen" data-v="${v}">${l} <span aria-hidden="true">▾</span></button>`).join('')}${q('kind','film','Films')}${q('kind','show','Shows')}${q('min',80,'Score 80+')}${q('won','','Award winners')}${view==='watched'?'':q('fresh','','Not seen yet')}</div>`;
  const chips=A.length?`<div class="on" role="group" aria-label="Filters in use">${A.map((x,i)=>`<button data-a="drop" data-v="${i}" aria-label="Remove ${esc(x.l)}">${esc(x.l)} <span aria-hidden="true">×</span></button>`).join('')}${A.length>1?'<button class="plain" data-a="clearf">Clear all</button>':''}</div>`:'';
  const name=view==='saved'?'Saved for later':view==='watched'?'Already watched':R?'Browse by category':A.length?'Matches':'All titles';
  const head=quick+chips+`<div class="sum"><h2>${name} <span class="m" role="status">${L.length}</span></h2><div class="row"><label class="sort">Sort<select id="sort">${Object.entries(SORTS).map(([k,l])=>`<option value="${k}" ${F.sort===k?'selected':''}>${l}</option>`).join('')}</select></label>${view==='find'&&!A.length?`<button data-a="rows">${rows?'Show as list':'Show by category'}</button>`:''}${L.length&&!R?(picking?'<button data-a="all">Select all</button>':'<button data-a="selmode">Select</button>'):''}</div></div>`;
  const said=[F.q.trim(),...F.actors,...F.genres,...F.years].filter(Boolean).join(', ');
- const more=view!=='find'?'':F.sort==='hype'?'<button data-a="hype">Find the least anticipated releases</button>':A.length?`<button data-a="websearch">Search the web${said?' for '+esc(said):' with these filters'}</button>`:'';
+ const carry=view==='find'?'':`<details class="end carry"><summary>Back up or move my lists</summary><p>Your lists and diary are kept only in this browser. Copy them as a link to keep a backup or open them on another device.</p><div class="row"><button data-a="copy">Copy my lists as a link</button></div><form class="find" data-f="bring"><input id="bring" autocomplete="off" aria-label="Link to bring in" placeholder="Paste a link to bring lists in"><button>Bring in</button></form></details>`,more=view!=='find'?'':said?`<button data-a="websearch">Search Wikipedia for ${esc(said)}</button>`:'';
  if(!L.length){const fixes=A.map((x,i)=>({...x,i,n:count(x.f)})).filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,3);
-  return head+`<div class="empty"><p>${A.length?'Nothing here matches all of those together.':view==='saved'?'Nothing saved yet. Tap Save on a title, or use Select to save several at once.':view==='watched'?'Nothing marked as watched yet. Tap “Seen it” on a title and it moves here.':'No titles.'}</p>${fixes.length?`<div class="row">${fixes.map(x=>`<button data-a="drop" data-v="${x.i}">Without ${esc(x.l)}: ${x.n}</button>`).join('')}</div>`:''}<div class="row">${more}${A.length?'<button data-a="clearf">Clear all filters</button>':''}</div></div>`}
- return head+(R?shelves(L):`<div class="grid">${L.slice(0,shown).map(card).join('')}</div>`)+(!R&&L.length>shown?'<p class="end"><button data-a="more">Show more</button></p>':'')+(more?`<div class="end empty"><p>${F.sort==='hype'?'Want more upcoming titles?':'Looking for something that isn’t here?'}</p>${more}</div>`:'')}
+  return head+`<div class="empty"><p>${A.length?'Nothing here matches all of those together.':view==='saved'?'Nothing saved yet. Tap Save on a title, or use Select to save several at once.':view==='watched'?'Nothing marked as watched yet. Tap “Seen it” on a title and it moves here.':'No titles.'}</p>${fixes.length?`<div class="row">${fixes.map(x=>`<button data-a="drop" data-v="${x.i}">Without ${esc(x.l)}: ${x.n}</button>`).join('')}</div>`:''}<div class="row">${more}${A.length?'<button data-a="clearf">Clear all filters</button>':''}</div></div>`+carry}
+ return head+(R?shelves(L):`<div class="grid">${L.slice(0,shown).map(card).join('')}</div>`)+(!R&&L.length>shown?'<p class="end"><button data-a="more">Show more</button></p>':'')+(more?`<div class="end empty"><p>Looking for something that isn’t here?</p>${more}</div>`:'')+carry}
 function drawRank(){const m=new Map();for(const t of cat.values()){if(sc(t).all==null)continue;for(const k of group==='actor'?t.cast:group==='genre'?t.genres:[yr(t)])if(k)m.set(k,[...(m.get(k)||[]),t])}
  const G=[...m].filter(([,l])=>l.length>1).sort((a,b)=>group==='year'?b[0].localeCompare(a[0]):b[1].length-a[1].length||a[0].localeCompare(b[0])).slice(0,40);
  const ln=(w,t)=>`<div class="ln">${shot(t)}<div><p class="m">${w}</p><button class="link" data-a="open" data-id="${esc(t.id)}">${esc(t.title)}</button>${bar(yr(t),sc(t).all,w==='Highest'?'aud':'crit','40px')}${w==='Lowest'&&t.why?`<p class="m">${esc(t.why)}</p>`:''}</div></div>`;
  return `<div class="sum"><h2>Highest and lowest rated</h2><div class="row">${[['actor','By actor'],['genre','By category'],['year','By year']].map(([v,l])=>chip('group',v,l,group===v)).join('')}</div></div>
  <form class="find" data-f="actor" style="margin-bottom:14px;grid-template-columns:minmax(0,1fr) auto"><input id="who" list="alist" aria-label="Actor or category" placeholder="${group==='year'?'Any year, such as 1999':group==='genre'?'Any category, such as thriller':'Any actor, such as Viola Davis'}"><button class="pri">Look up</button></form>`+
  (G.length?G.map(([k,l])=>{l.sort((a,b)=>sc(b).all-sc(a).all);return `<section class="rank"><div class="sum" style="margin:0"><h3>${esc(k)} <span class="m">${l.length} titles here</span></h3><button data-a="deep" data-v="${esc(k)}">Find more</button></div><div class="duo">${ln('Highest',l[0])}${ln('Lowest',l.at(-1))}</div></section>`}).join(''):'<div class="empty"><p>Look someone up to see their best and worst.</p></div>')}
-function drawCinema(){return `<div class="sum"><h2>What’s on near you</h2></div><form class="find" data-f="near" style="grid-template-columns:minmax(0,1fr) auto"><input id="place" autocomplete="off" aria-label="Town, city or postcode" placeholder="Town, city or postcode area" value="${esc(region)}"><button class="pri">Find cinemas</button></form>
- <div class="row" style="margin-block:12px">${A('https://www.google.com/search?q='+enc('films showing near '+(region||'me')),'Showtimes on Google')}${A('https://www.google.com/maps/search/'+enc('cinemas near '+(region||'me')),'Cinemas on the map')}</div>`+
- (near?`<p class="m">${esc(near.place)}, checked ${esc(nice(near.at))}. Confirm times with the cinema before you travel.</p>`+(near.cinemas.length?near.cinemas.map(c=>`<section class="rank"><div class="sum" style="margin:0"><h3>${esc(c.name)} <span class="m">${esc(c.area||'')}</span></h3>${web(c.url)?A(c.url,'Times and tickets'):A('https://www.google.com/search?q='+enc(c.name+' '+near.place+' showtimes'),'Times')}</div><div class="row">${c.films.map(f=>{const t=[...cat.values()].find(t=>fold(t.title)===fold(f.title));return t?`<button data-a="open" data-id="${esc(t.id)}">${esc(t.title)} ${sc(t).all??''}</button>`:`<button data-a="lookup" data-v="${esc(f.title)}">${esc(f.title)}</button>`}).join('')}</div></section>`).join(''):'<div class="empty"><p>No listings turned up for that place. Try the nearest larger town, or use the Google links above.</p></div>'):'<div class="empty"><p>Enter a place to see which cinemas are showing what. You can then filter the Find page to films playing near you.</p></div>')}
+const showing=c=>'https://www.google.com/search?q='+enc(c.name+' '+(c.area||near?.place||'')+' showtimes');
+const places=(t)=>near.cinemas.length?near.cinemas.slice(0,t?6:20).map(c=>`<div class="show"><div><b>${esc(c.name)}</b><p class="m">${esc([c.km<1?'Under 1 km':c.km+' km',c.area].filter(Boolean).join(' · '))}</p></div><div class="row">${web(c.url)?A(c.url,t?'Book':'Website'):''}${A(t?'https://www.google.com/search?q='+enc(t.title+' showtimes '+c.name+' '+(c.area||near.place)):showing(c),'Times')}</div></div>`).join(''):`<p>No cinemas are mapped within ${near.r} km of ${esc(near.place)}. Try the nearest larger town.</p>`;
+const placeForm=(f,id)=>`<form class="find" data-f="${f}" style="grid-template-columns:minmax(0,1fr) auto"><input id="${id}" autocomplete="off" aria-label="Town, city or postcode" placeholder="Town, city or postcode" value="${esc(region)}"><button class="pri">Find cinemas</button></form>`;
+function drawCinema(){const now=[...cat.values()].filter(t=>t.type==='film'&&since(t)>=0&&since(t)<=60).sort((a,b)=>b.date.localeCompare(a.date)),soon=[...cat.values()].filter(t=>t.type==='film'&&since(t)<0).sort((a,b)=>a.date.localeCompare(b.date)),shelf=(h,l)=>l.length?`<section class="shelf end"><div class="sum"><h3>${h} <span class="m">${l.length}</span></h3></div><div class="rail" tabindex="0" role="group" aria-label="${h}">${l.slice(0,20).map(small).join('')}</div></section>`:'';
+ return `<div class="sum"><h2>Cinemas near you</h2><button data-a="locate" data-v="">Use my location</button></div>${placeForm('near','place')}
+ ${near?`<p class="m" style="margin-top:12px">Nearest to ${esc(near.place)} first. Times and seats are on each cinema’s own site.</p>${places()}`:'<div class="empty end"><p>Enter a place to list its nearest cinemas, with links to their times and tickets.</p></div>'}
+ <div class="row" style="margin-block:12px">${A('https://www.google.com/search?q='+enc('films showing near '+(region||'me')),'Showtimes on Google')}${A('https://www.google.com/maps/search/'+enc('cinemas near '+(region||'me')),'Cinemas on the map')}</div>
+ ${shelf('Released in the last two months',now)}${shelf('Coming soon',soon)}`}
 
 let seenId=null;const unhash=()=>{try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch{}};
 function sheet(h){const o=$('toast'),d=$('dlg'),y=d.open&&cur&&seenId===cur?d.scrollTop:0;document.body.append(o);d.innerHTML=h;if(!d.open)d.showModal();d.scrollTop=y;seenId=cur;spy();if(!o.hidden)d.append(o)}
@@ -158,54 +159,45 @@ function mine(t){const o=my(t),d=D.id===t.id?D:{},v=k=>d[k]??o?.[k]??'';
  <details ${o||Object.keys(d).length>1?'open':''}><summary>Date, place and memories</summary><div class="mine"><div class="duo"><label>Date I saw it<input type="date" id="my-date" max="${today()}" value="${esc(v('date')||today())}"></label><label>Where, and who with<input id="my-where" maxlength="120" placeholder="The Odeon, with Sam" value="${esc(v('where'))}"></label></div>
  <label>What I want to remember<textarea id="my-note" rows="4" maxlength="2000" placeholder="Favourite scene, how it made me feel, what we talked about after">${esc(v('note'))}</textarea></label></div></details>
  <div class="row"><button class="pri">${o?'Save changes':'Save to my watched list'}</button>${o?'<button type="button" data-a="unrate">Remove my entry</button>':''}</div></form></section>`}
-function booking(t,n){const b=books[t.id],ok=b&&b.at===today()&&b.place===region,near=region||'me';
- return `<div id="book"><h4>In cinemas near you</h4><form class="find" data-f="book" style="grid-template-columns:minmax(0,1fr) auto"><input id="bplace" autocomplete="off" aria-label="Town, city or postcode" placeholder="Town, city or postcode area" value="${esc(region)}"><button class="pri">Find showings</button></form>
- ${ok?(b.list.length?b.list.map(c=>`<div class="show"><div><b>${esc(c.name)}</b><p class="m">${esc([c.area,c.distance].filter(Boolean).join(' · '))}</p>${c.times?`<p>${esc(c.times)}</p>`:''}</div>${c.url?A(c.url,'Book'):A('https://www.google.com/search?q='+enc(c.name+' '+t.title+' tickets'),'Find tickets')}</div>`).join('')+'<p class="m">Nearest first, checked today. You choose seats and pay on the cinema’s own site; check the time there first.</p>':`<p>No showings of this film turned up near ${esc(region)}. ${esc(b.note)}</p>`):n.length?`<p>Listed at ${n.map(c=>esc(c.name)).join(', ')}.</p>`:''}
- <div class="row">${A('https://www.google.com/search?q='+enc(t.title+' showtimes near '+near),'Showtimes on Google')}${A('https://www.google.com/maps/search/'+enc('cinemas near '+near),'Nearest cinemas on the map')}</div></div>`}
+function booking(t){return `<div id="book"><h4>In cinemas near you</h4>${since(t)>120?'<p class="m">This film has probably finished its main cinema run, so some cinemas may not list it.</p>':''}${placeForm('book','bplace')}<div class="row"><button data-a="locate" data-v="book">Use my location</button></div>
+ ${near?places(t)+'<p class="m">Nearest first. The cinema’s site shows whether it has this film; you choose seats and pay there.</p>':''}
+ <div class="row">${A('https://www.google.com/search?q='+enc(t.title+' showtimes near '+(region||'me')),'Showtimes on Google')}${A('https://www.google.com/maps/search/'+enc('cinemas near '+(region||'me')),'Nearest cinemas on the map')}</div></div>`}
 const TABS=[['s-top','Overview'],['s-scores','Scores'],['s-watch','Where to watch'],['mine','My diary'],['s-people','Cast and awards'],['s-more','More']];
 const abar=t=>`<button data-a="save" data-id="${esc(t.id)}" aria-pressed="${isS(t)}">${isS(t)?'Saved':'Save'}</button><button data-a="watch" data-id="${esc(t.id)}" aria-pressed="${isW(t)}">${isW(t)?'Seen':'Seen it'}</button><button class="pri" data-a="go" data-v="s-watch">${t.type==='film'&&since(t)<120?'Book tickets':'Where to watch'}</button>`;
 // marks the tab of the section being read
 function spy(){const d=$('dlg'),n=d.querySelector('.tabs');if(!n)return;const top=n.getBoundingClientRect().bottom+30;let at=TABS[0][0];for(const[i]of TABS)if($(i)?.getBoundingClientRect().top<=top)at=i;if(d.scrollTop+d.clientHeight>=d.scrollHeight-4&&d.scrollTop>0)at=TABS.at(-1)[0];
  for(const b of n.children){const on=b.dataset.v===at;if(on!==(b.getAttribute('aria-current')==='true')){b.setAttribute('aria-current',on);if(on)n.scrollLeft=b.offsetLeft-n.clientWidth/2+b.offsetWidth/2}}}
 const like=t=>[...cat.values()].filter(x=>x.id!==t.id).map(x=>[x,x.genres.filter(g=>t.genres.includes(g)).length+2*x.cast.filter(a=>t.cast.includes(a)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]||(sc(b[0]).all??0)-(sc(a[0]).all??0)).slice(0,8).map(x=>x[0]);
-function detail(id){const t=cat.get(id);if(!t)return;cur=id;const s=sc(t),i=esc(id),n=nearHit(t),v=verdict(s.all),L=like(t),box=(l,x)=>`<div><b class="${verdict(x==null?null:Math.round(x))[2]}">${x==null?'–':Math.round(x)}</b><span>${l}</span></div>`;
+function detail(id){const t=cat.get(id);if(!t)return;cur=id;const s=sc(t),i=esc(id),v=verdict(s.all),L=like(t),box=(l,x)=>`<div><b class="${verdict(x==null?null:Math.round(x))[2]}">${x==null?'–':Math.round(x)}</b><span>${l}</span></div>`;
  try{if(decodeURIComponent(location.hash.slice(1))!==id)location.hash=id}catch{}
  sheet(`<div class="x"><button data-a="close" aria-label="Close">×</button></div><div id="player">${shot(t)}</div>
  <div class="ti" id="s-top"><h2>${esc(t.title)}</h2><p class="m">${esc([t.type==='show'?'Show':'Film',nice(t.date),t.note,t.genres.join(', ')].filter(Boolean).join(' · '))}</p>
  <div class="score"><div class="big"><b class="${v[2]}">${s.all??'?'}</b><span><strong>${v[1]}</strong>${s.only?'<br>'+s.only:''}</span></div>${box('Critics',s.c)}${box('Audience',s.a)}</div></div>
  <div class="tw"><div class="tabs" role="group" aria-label="Sections">${TABS.map(([k,l])=>`<button data-a="go" data-v="${k}">${l}</button>`).join('')}</div></div><div class="db">
- ${err?`<p role="alert"><b>${esc(err)}</b></p>`:''}<section><h3>What it’s about</h3><p>${esc(t.about||'No summary yet. Tap Update scores.')}</p><h4>${(s.all??60)<55?'Why it scored low':'What people say'}</h4><p>${esc(t.why||'Nothing gathered yet.')}</p>${t.lowHype?`<p><b>Why few were looking forward to it:</b> ${esc(t.lowHype)}</p>`:''}</section>
- <section id="s-scores"><h3>Scores by source</h3><div class="duo"><div><h4>Critics</h4>${bar('Rotten Tomatoes',t.rt,'crit','130px')}${bar('Metacritic',t.mc,'crit','130px')}</div><div><h4>Audience</h4>${bar('Rotten Tomatoes',t.ra,'aud','130px')}${bar('IMDb ×10',t.im==null?null:t.im*10,'aud','130px')}${bar('Reddit and social',t.soc,'aud','130px')}</div></div>
- ${s.b?`<p class="m">The overall score includes ${s.b} point${s.b===1?'':'s'} for awards won.</p>`:''}${t.social?`<p><b>Reddit and social:</b> ${esc(t.social)}</p><p class="m">The social score is Claude’s estimate from the posts and coverage it could find, not a poll.</p>`:''}
- <div class="row"><button data-a="update" data-id="${i}">Update scores</button>${t.social?'':`<button data-a="social" data-id="${i}">Sample Reddit and social</button>`}</div></section>
- <section id="s-watch"><h3>Where to watch</h3>${t.type==='film'?booking(t,n):''}<h4>Free, with adverts or a library card</h4>${t.free?.length?`<div class="row">${t.free.map(f=>A(f.url,f.name)).join('')}</div>`:''}<div class="row"><button data-a="free" data-id="${i}">Find a direct free link</button></div><div class="row lite">${free(t).map(([u,l])=>A(u,l)).join('')}</div><p class="m">${t.freeNote?esc(t.freeNote)+' ':''}New releases usually take months to reach these.</p></section>
+ <section><h3>What it’s about</h3><p>${esc(t.about||'No summary yet.')}</p><h4>${(s.all??60)<55?'Why it scored low':'What people say'}</h4><p>${esc(t.why||'Nothing gathered yet.')}</p>${t.lowHype?`<p><b>Why few were looking forward to it:</b> ${esc(t.lowHype)}</p>`:''}${t.wp&&!seedIds.has(id)?`<p class="m">Text from <a target="_blank" rel="noopener" href="${esc('https://en.wikipedia.org/wiki/'+enc(t.wp.replace(/ /g,'_')))}">Wikipedia</a>, CC BY-SA.</p>`:''}</section>
+ <section id="s-scores"><h3>Scores by source</h3><div class="duo"><div><h4>Critics</h4>${bar('Rotten Tomatoes',t.rt,'crit','130px')}${bar('Metacritic',t.mc,'crit','130px')}</div><div><h4>Audience</h4>${[['Rotten Tomatoes',t.ra],['IMDb ×10',t.im==null?null:t.im*10],['TVmaze ×10',t.tvm==null?null:t.tvm*10],[`CinemaScore ${t.cs||''}`,WIKI.GRADE[t.cs]??null]].filter(x=>x[1]!=null).map(([l,x])=>bar(l,x,'aud','130px')).join('')||'<p class="m">No audience score found yet.</p>'}</div></div>
+ ${s.b?`<p class="m">The overall score includes ${s.b} point${s.b===1?'':'s'} for awards won.</p>`:''}${t.cs?'<p class="m">CinemaScore is a grade from people polled on opening night, turned into points.</p>':''}
+ <div class="row"><button data-a="update" data-id="${i}">Check for newer scores</button></div>${t.checked?`<p class="m">Checked ${esc(nice(t.checked))}.</p>`:''}</section>
+ <section id="s-watch"><h3>Where to watch</h3>${t.type==='film'?booking(t):''}<h4>Free, with adverts or a library card</h4><div class="row lite">${free(t).map(([u,l])=>A(u,l)).join('')}</div><p class="m">These search each service for the title. New releases usually take months to reach these.</p></section>
  ${mine(t)}
- <section id="s-people"><h3>Cast and awards</h3><p class="m">${esc(t.director?(t.type==='show'?'':'Directed by ')+t.director:'')}</p><div class="row lite">${t.cast.map(a=>`<button data-a="actor" data-v="${esc(a)}">${esc(a)}</button>`).join('')}</div><h4>Awards</h4>${t.awards.length?`<ul>${t.awards.map(a=>`<li>${esc(a.n)}</li>`).join('')}</ul>`:'<p class="m">None recorded yet. Update scores checks for wins and nominations.</p>'}</section>
- <section id="s-more"><h3>Read more</h3><div class="row lite">${links(t).map(([u,l])=>A(u,l)).join('')}</div>${t.src?.length?`<p class="m">Scores checked ${esc(nice(t.checked))} from: ${t.src.map(u=>`<a target="_blank" rel="noopener" href="${esc(u)}">${esc(new URL(u).hostname.replace('www.',''))}</a>`).join(', ')}</p>`:''}${L.length?`<h4>More like this</h4><div class="rail" tabindex="0" role="group" aria-label="More like this">${L.map(small).join('')}</div>`:''}</section>
+ <section id="s-people"><h3>Cast and awards</h3><p class="m">${esc(t.director?(t.type==='show'?'':'Directed by ')+t.director:'')}</p><div class="row lite">${t.cast.map(a=>`<button data-a="actor" data-v="${esc(a)}">${esc(a)}</button>`).join('')}</div><h4>Awards</h4>${t.awards.length?`<ul>${t.awards.map(a=>`<li>${esc(a.n)}</li>`).join('')}</ul>`:'<p class="m">None recorded yet.</p>'}</section>
+ <section id="s-more"><h3>Read more</h3><div class="row lite">${links(t).map(([u,l])=>A(u,l)).join('')}</div>${t.src?.length?`<p class="m">Starting scores came from: ${t.src.map(u=>`<a target="_blank" rel="noopener" href="${esc(u)}">${esc(new URL(u).hostname.replace('www.',''))}</a>`).join(', ')}</p>`:''}${L.length?`<h4>More like this</h4><div class="rail" tabindex="0" role="group" aria-label="More like this">${L.map(small).join('')}</div>`:''}</section>
  </div><div class="stick acts" id="abar">${abar(t)}</div>`)}
 // Save and Seen inside a title's page redraw only the buttons, so a playing trailer carries on
 function touch(id){if(!$('dlg').open||!cur)return;if($('abar'))$('abar').innerHTML=abar(cat.get(cur));const b=[...$('dlg').querySelectorAll('.keep')].find(b=>b.dataset.id===id);if(b){const t=cat.get(id);b.setAttribute('aria-pressed',isS(t));b.innerHTML=MARK.replace('FILL',isS(t)?'currentColor':'none')}}
 function compare(){const L=[...picked].map(i=>cat.get(i)).filter(Boolean).slice(0,4);cur=null;
  if(L.length<2)return toast('Select at least two titles to compare.');
- const rows=[['Overall score',t=>sc(t).all,'aud'],['Rotten Tomatoes critics',t=>t.rt,'crit'],['Metacritic',t=>t.mc,'crit'],['Rotten Tomatoes audience',t=>t.ra,'aud'],['IMDb ×10',t=>t.im==null?null:t.im*10,'aud'],['Reddit and social',t=>t.soc,'aud'],...(L.some(t=>my(t)?.r)?[['My rating ×10',t=>my(t)?.r?my(t).r*10:null,'me']]:[])];
+ const rows=[['Overall score',t=>sc(t).all,'aud'],['Rotten Tomatoes critics',t=>t.rt,'crit'],['Metacritic',t=>t.mc,'crit'],['Audience',t=>sc(t).a,'aud'],...(L.some(t=>my(t)?.r)?[['My rating ×10',t=>my(t)?.r?my(t).r*10:null,'me']]:[])];
  sheet(`<div class="db"><h2>Side by side</h2>${picked.size>4?'<p class="m">Showing the first four you selected.</p>':''}${rows.map(([l,f,c])=>`<section><h3>${l}</h3>${L.map(t=>bar(t.title,f(t),c,'42%')).join('')}</section>`).join('')}<section><h3>Awards and cast</h3>${L.map(t=>`<p><b>${esc(t.title)}</b><br>${esc(t.awards.map(a=>a.n).join('; ')||'No awards recorded')}<br><span class="m">${esc(t.cast.slice(0,5).join(', '))}</span></p>`).join('')}</section></div><div class="stick row"><button data-a="close" style="flex:1">Close</button></div>`);}
 let tt;function toast(m,undo){clearTimeout(tt);const o=$('toast');o.textContent=m;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{o.hidden=true;undo()};o.append(b)}($('dlg').open?$('dlg'):document.body).append(o);o.hidden=false;tt=setTimeout(()=>o.hidden=true,6000)}
 
-// ---- live search through Claude
-const SHAPE=`Reply with JSON only. Each title object: {"title":string,"type":"film"|"show","date":"YYYY-MM-DD" (first release; for a returning show, the latest season's start),"note":string (season label or ""),"genres":[up to 3, plain names such as "Science fiction"],"director":string,"cast":[up to 8 actor names],"rt":Rotten Tomatoes critics percent,"mc":Metacritic score,"ra":Rotten Tomatoes audience percent,"im":IMDb rating out of 10,"about":"one or two sentence spoiler-free summary","why":"one or two sentences on what critics and audiences praised or disliked","lowHype":"if it was poorly anticipated, why, else null","awards":[{"n":"award body, year and what it won or was nominated for","w":number of awards WON, 0 for nominations}],"imdb":"tt id or null","trailer":"YouTube watch URL or null","src":[up to 4 https page URLs the scores came from]}. Use null for any score or URL you did not actually see in search results; never guess one. Use the newest figure where sources differ.`;
-const num=(v,m)=>typeof v==='number'&&v>=0&&v<=m?v:null,str=(v,n=600)=>typeof v==='string'?v.slice(0,n):'',arr=v=>Array.isArray(v)?v:[];
-function clean(x){if(!x||!str(x.title))return null;const src=arr(x.src).map(web).filter(Boolean).slice(0,4);
- return{title:str(x.title,140),type:x.type==='show'?'show':'film',date:/^\d{4}-\d\d-\d\d$/.test(x.date)?x.date:'',note:str(x.note,60),genres:arr(x.genres).map(g=>str(g,30)).filter(Boolean).slice(0,3).map(g=>/^sci-?fi$/i.test(g)?'Science fiction':g),director:str(x.director,120),cast:arr(x.cast).map(c=>str(c,60)).filter(Boolean).slice(0,8),rt:num(x.rt,100),mc:num(x.mc,100),ra:num(x.ra,100),im:num(x.im,10),about:str(x.about),why:str(x.why),lowHype:str(x.lowHype)||null,awards:arr(x.awards).filter(a=>str(a?.n)).slice(0,10).map(a=>({n:str(a.n,200),w:Math.min(20,Math.max(0,Math.round(+a.w||0)))})),imdb:/^tt\d+$/.test(x.imdb)?x.imdb:'',trailer:web(x.trailer),src,checked:today()}}
-function add(list,id){const out=[];for(const x of arr(list)){const c=clean(x);if(!c)continue;const same=id?cat.get(id):[...cat.values()].find(t=>fold(t.title)===fold(c.title)&&t.type===c.type&&Math.abs(yr(t)-yr(c))<=1);
-  if(same)c.id=same.id;const n=put(c);store('t/'+n.id,n);out.push(n)}return out}
-async function ask(msg,prompt){err='';if(ctl){toast('One search at a time. Stop the current one first.');return null}
- if(!sample||canSearch===false){toast(sample===null&&canSearch===null?'Still connecting to Claude. Try again in a moment.':'Live search isn’t available here. Open this page in the Claude app while signed in.');return null}
- const c=ctl=new AbortController();const t0=Date.now(),say=()=>{$('busyt').textContent=msg+' '+Math.round((Date.now()-t0)/1000)+'s'};say();$('busy').hidden=false;$('refresh').disabled=true;const iv=setInterval(say,1000);
- try{return await sample.json(`Today is ${today()}. Search the web first. ${prompt}`,{webSearch:true,signal:c.signal,cache:false})}
- catch(e){if(!c.signal.aborted){err=e?.code==='rate_limited'?'Too many searches just now. Wait a minute and try again.':e?.code==='not_granted'?'Claude wasn’t given permission to search from this page.':'That search didn’t come back properly. Try again.';toast(err)}return null}
- finally{clearInterval(iv);ctl=null;$('busy').hidden=true;$('refresh').disabled=false}}
-async function find(msg,prompt,then){const r=await ask(msg,`${prompt} Reply as {"titles":[...]}. ${SHAPE}`);if(!r)return;const n=add(r.titles||r);if(n.length&&then)then(n);draw();toast(n.length?`${n.length} title${n.length>1?'s':''} added or updated.`:'Nothing found.')}
-const about=t=>`"${t.title}" (${yr(t)}, ${t.type==='show'?'TV series'+(t.note?', '+t.note:''):'film'}${t.director?', '+t.director:''})`;
+// ---- live search on Wikipedia
+const busy=(m)=>{$('busyt').textContent=m||'';$('busy').hidden=!m;$('refresh').disabled=!!m};
+function add(l,id){return l.map(t=>{const y=+yr(t),same=id?cat.get(id):[...cat.values()].find(o=>o.wp?o.wp===t.wp:fold(o.title)===fold(t.title)&&o.type===t.type&&Math.abs(yr(o)-y)<=1);
+  const c={...t,checked:today()};if(same){c.id=same.id;if(seedIds.has(same.id)){for(const k of['title','date','genres','about','why','cast','director','awards'])if(same[k]?.length)delete c[k];if(same.type==='show'){delete c.rt;delete c.mc}}}else{c.id=idOf(t);if(cat.has(c.id))c.id+='-'+String(t.q||'2').toLowerCase()}const n=put(c);store('t/'+n.id,n);return n})}
+async function run(msg,fn){if(ctl){toast('One search at a time. Stop the current one first.');return null}const c=ctl={};busy(msg);
+ try{const r=await fn();return ctl===c?r:null}catch(e){if(ctl===c)toast(/429/.test(e.message)?'Wikipedia is busy. Wait a minute and try again.':'That search didn’t get through. Check your connection and try again.');return null}finally{if(ctl===c){ctl=null;busy()}}}
+async function find(msg,q,keep,then,opts){const r=await run(msg,()=>WIKI.search(q,opts));if(!r)return;const n=add(r.filter(t=>t.date&&keep(t)));if(n.length&&then)then(n);draw();toast(n.length?`${n.length} title${n.length>1?'s':''} found.`:'Nothing found on Wikipedia.')}
 const again=id=>{draw();if($('dlg').open&&cur===id)detail(id)};
 
 const act={
@@ -217,63 +209,63 @@ const act={
  drop(d){const x=applied()[d.v];if(x)setF(x.f);draw()},fopen(d){draw();$('fdlg').showModal();if(d.v)$(d.v).closest('section').scrollIntoView()},fdone(){$('fdlg').close();$('view').scrollIntoView()},
  addactor(){const v=$('aq').value.trim();if(!v)return;$('aq').value='';setF({...F,actors:uniq([...F.actors,v])});$('fdlg').open&&$('fdlg').close();draw();act.websearch()},
  director(d){view='find';setF({...F0,q:d.v,by:'director',sort:F.sort});draw()},selmode(){picking=true;draw()},group(d){group=d.v;draw()},more(){shown+=30;draw()},
- clearf(){setF({...F0,sort:F.sort});draw()},close(){unhash();$('dlg').close()},open(d){err='';detail(d.id)},stop(){ctl?.abort()},
+ clearf(){setF({...F0,sort:F.sort});draw()},close(){unhash();$('dlg').close()},open(d){err='';detail(d.id)},stop(){ctl=null;busy()},
  save(d){const t=cat.get(d.id),on=!isS(t);undoable([d.id],{saved:on},on?'Saved for later.':'Removed from saved.');touch(d.id)},
  watch(d){const t=cat.get(d.id),on=!isW(t);undoable([d.id],on?{watched:true,saved:false}:{watched:false},on?'Moved to watched.':'Removed from watched.');touch(d.id)},
  pick(d){picked.has(d.id)?picked.delete(d.id):picked.add(d.id);draw()},all(){list().forEach(t=>picked.add(t.id));draw()},bclear(){picking=false;picked.clear();draw()},
  bsave(){const i=[...picked];picking=false;picked.clear();undoable(i,{saved:true},i.length+' saved for later.')},bwatch(){const i=[...picked];picking=false;picked.clear();undoable(i,{watched:true,saved:false},i.length+' marked as watched.')},compare,
  actor(d){$('dlg').open&&$('dlg').close();const s=F.sort;view='find';F=FS.find;setF({...F0,actors:[d.v],sort:s});draw();scrollTo(0,0)},
- refresh(){find('Finding the latest films and shows.',`List the 10 most talked-about new releases of the past few weeks${region?' in or near '+region:''}: about 6 films and 4 TV shows, with current ratings.`,()=>{view='find';rows=false;setF({...F0,sort:'new'})})},
- websearch(){const w=[F.q.trim()&&`matching "${F.q.trim()}"${F.by!=='all'?' as '+F.by:''}`,F.actors.length&&`featuring ${F.match==='all'?'all':'any'} of these actors: ${F.actors.join(', ')}`,F.genres.length&&`in ${F.gm==='all'?'all':'any'} of these genres: ${F.genres.join(', ')}`,F.years.length&&`released in ${F.years.join(' or ')}`,F.from&&'released from '+F.from,F.to&&'released up to '+F.to,F.min&&`rated about ${F.min} out of 100 or higher`,F.won&&'that won major awards',F.near&&near&&'showing in cinemas near '+near.place].filter(Boolean);
-  find('Searching the web.',`Find up to 8 ${F.kind==='film'?'films':F.kind==='show'?'TV shows':'films or TV shows'} ${w.join('; ')}. ${F.sort==='low'?'Prefer the lowest rated.':F.sort==='new'?'Prefer the newest.':'Prefer the highest rated.'}`)},
- hype(){find('Looking for the least anticipated releases.','Find up to 8 recent or upcoming films and shows that audiences were least looking forward to, judged by polls, trailer reactions, Reddit and press coverage. Fill lowHype with the concrete reason for each.')},
- deep(d){deep(d.v)},lookup(d){find(`Looking up ${d.v}.`,`Find the film "${d.v}" currently in cinemas.`,n=>detail(n[0].id))},
+ async refresh(){const n=cat.size,ok=await load(true);view='find';rows=false;setF({...F0,sort:'new'});draw();scrollTo(0,0);toast(ok?`Up to date. Scores and new titles were last gathered ${nice(updated)}${cat.size>n?', with '+(cat.size-n)+' new here':''}.`:'Couldn’t reach the latest list. Check your connection.')},
+ websearch(){const a=F.actors,w=[F.q.trim(),...a.map(x=>`"${x}"`),...F.genres,...F.years].filter(Boolean).join(' ');
+  find('Searching Wikipedia.',w,t=>(!a.length||a.some(x=>has(t.cast,fold(x))))&&(!F.years.length||F.years.some(y=>inYear(t,y))),null,{type:F.kind,limit:20})},
+ deep(d){deep(d.v)},
+ async copy(){const u=location.href.split('#')[0]+'#lists='+pack();try{await navigator.clipboard.writeText(u);toast('Link copied. Anyone with it can see your lists and notes.')}catch{$('bring').value=u;$('bring').select();toast('Copy the link from the box.')}},
+ locate(d){if(!navigator.geolocation)return toast('This browser can’t share a location. Type a place instead.');busy('Finding where you are.');navigator.geolocation.getCurrentPosition(p=>{busy();cinemas('',d.v,[p.coords.latitude,p.coords.longitude])},()=>{busy();toast('No location came back. Type a place instead.')},{timeout:12000,maximumAge:6e5})},
  go(d){d.v==='s-top'?$('dlg').scrollTop=0:$(d.v).scrollIntoView()},
  rate(d){draft('r',+d.v);document.querySelectorAll('.stars button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===d.v));$('mine').querySelector('details').open=true},
  unrate(){const i=cur;D={};undoable([i],{my:null},'Your entry was removed.');detail(i)},
- async update(d){const t=cat.get(d.id);const r=await ask(`Updating ${t.title}.`,`Find current scores, awards, cast and trailer for ${about(t)}. Reply as {"titles":[one title object]}. ${SHAPE}`);if(r)add(arr(r.titles||r).slice(0,1),d.id);again(d.id)},
- async social(d){const t=cat.get(d.id);const r=await ask(`Sampling comments on ${t.title}.`,`Find what ordinary viewers say about ${about(t)} on Reddit, X, Letterboxd, YouTube and similar. Reply with JSON only: {"score":0-100 estimate of how positive viewers are, or null if you found too few real comments,"summary":"two or three sentences on the main praise and complaints, naming where they came from","src":[https URLs]}. Do not invent quotes.`);
-  if(r){const n=put({id:t.id,soc:num(r.score,100),social:str(r.summary,900)||'Too few comments found to sample.',src:[...new Set([...(t.src||[]),...arr(r.src).map(web).filter(Boolean)])].slice(0,6),checked:today()});store('t/'+t.id,n)}again(d.id)},
- async free(d){const t=cat.get(d.id);const r=await ask(`Looking for free ways to watch ${t.title}.`,`Is ${about(t)} free to watch legally${region?' in '+region:''}, on ad-supported, public broadcaster or library services such as Tubi, Pluto TV, Plex, The Roku Channel, BBC iPlayer, Channel 4, ITVX, SBS, CBC Gem, Kanopy, Hoopla or official YouTube channels? Reply with JSON only: {"free":[{"name":service,"url":https link straight to the title's own page}],"note":"one sentence; if it is not free anywhere, say so and where it can be streamed or rented"}. Only licensed services, and only URLs seen in search results.`);
-  if(r){const n=put({...t,freeNote:str(r.note,300)});n.free=arr(r.free).map(f=>({name:str(f?.name,40),url:web(f?.url)})).filter(f=>f.name&&f.url).slice(0,6);store('t/'+t.id,n)}again(d.id)}
+ async update(d){const t=cat.get(d.id);const r=await run(`Checking ${t.title}.`,async()=>{let l;if(t.wp){l=await WIKI.pages([t.wp],2);await WIKI.extras(l).catch(()=>{})}else l=(await WIKI.search(`${t.title} ${yr(t)}`,{type:t.type,limit:5})).filter(x=>fold(x.title)===fold(t.title)&&Math.abs(yr(x)-yr(t))<=(t.type==='show'?30:1)).slice(0,1);
+   if(l[0]?.type==='show'&&l[0].imdb)try{const s=await(await fetch('https://api.tvmaze.com/lookup/shows?imdb='+l[0].imdb)).json();l[0].tvm=s.rating?.average??null;l[0].tvurl=s.url}catch{}return l});
+  if(r){if(r.length)add(r,d.id);toast(r.length?'Checked just now.':'No Wikipedia page found for this title.')}again(d.id)}
 };
-function deep(k){const w=group==='actor'?`starring ${k}`:group==='genre'?`in the category ${k}`:`released in ${k}`;find(`Finding the best and worst for ${k}.`,`Find the 4 highest-rated and 4 lowest-rated films ${w}, by critics' and audience scores. For the low ones, make "why" explain what went wrong.`,()=>{view='find';setF(group==='actor'?{...F0,actors:[k]}:group==='genre'?{...F0,q:k,by:'genre'}:{...F0,years:[k]})})}
+const deep=k=>find(`Looking up ${k}.`,group==='actor'?`"${k}"`:k,t=>group==='actor'?has(t.cast,fold(k)):group==='genre'?has(t.genres,fold(k)):yr(t)===k,()=>{view='find';F=FS.find;setF(group==='actor'?{...F0,actors:[k]}:group==='genre'?{...F0,q:k,by:'genre'}:{...F0,years:[k]})},{limit:20});
 function draft(k,v){if(D.id!==cur)D={id:cur};D[k]=v}
 function keep(){const i=cur,o=my(cat.get(i))||{},d=D.id===i?D:{},g=k=>d[k]??o[k];
  if(!g('r')&&!(g('note')||'').trim())return toast('Pick a rating or write a note first.');
  const m={r:g('r')||null,date:g('date')||today(),where:(g('where')||'').trim(),note:(g('note')||'').trim()};D={};undoable([i],{my:m,watched:true,saved:false},'Saved to your watched list.');detail(i)}
-async function book(p){const t=cat.get(cur),i=cur;region=p;LS.set('region',p);
- if(!sample||canSearch===false){draw();detail(i);return toast('Use the Google links below. Finding showings here only works in the Claude version.')}
- const r=await ask(`Finding ${t.title} near ${p}.`,`Find cinemas nearest to "${p}" showing ${about(t)} today or in the next 7 days. Reply with JSON only: {"cinemas":[{"name":string,"area":string,"distance":"approximate distance if known, else empty","times":"dates and times you saw, else empty","url":"https page on the cinema's own site or an official ticket seller to book this film there, else that cinema's listings page, else null"}],"note":"if none, one sentence on why, such as release date or that its cinema run has ended"}. Up to 6, nearest first. Only cinemas whose listings show this film; never guess times or URLs.`);
- if(r){books[i]={place:p,at:today(),note:str(r.note,250),list:arr(r.cinemas).map(c=>({name:str(c?.name,90),area:str(c?.area,90),distance:str(c?.distance,40),times:str(c?.times,250),url:web(c?.url)})).filter(c=>c.name).slice(0,6)};for(const k in books)if(books[k].at!==today())delete books[k];LS.set('books',books)}
- again(i);if($('dlg').open&&cur===i)$('book')?.scrollIntoView()}
-async function cinemas(p){region=p;LS.set('region',p);const r=await ask(`Checking cinemas near ${p}.`,`List up to 8 cinemas in or near "${p}" and the films each is showing now or this week. Reply with JSON only: {"cinemas":[{"name":string,"area":string,"url":"https page for its listings, or null","films":[{"title":string}]}]}. Only include films you found in listings for that cinema or its chain in that area.`);
- if(r){near={place:p,at:today(),cinemas:arr(r.cinemas).map(c=>({name:str(c?.name,90),area:str(c?.area,90),url:web(c?.url),films:arr(c?.films).map(f=>({title:str(f?.title??f,120)})).filter(f=>f.title).slice(0,14)})).filter(c=>c.name).slice(0,8)};LS.set('near',near)}draw()}
+// ---- cinemas from OpenStreetMap
+const km=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+async function overpass(q){for(const h of['https://overpass-api.de','https://overpass.private.coffee'])try{const r=await fetch(h+'/api/interpreter?data='+enc(q));if(r.ok)return(await r.json()).elements}catch{}throw Error('map')}
+async function cinemas(p,from,at){if(p){region=p;LS.set('region',p)}
+ const r=await run(`Finding cinemas near ${p||'you'}.`,async()=>{let o=at;if(!o){const g=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+enc(p))).json();if(!g.length)return{none:true};o=[+g[0].lat,+g[0].lon]}
+  let l=[],R=0;for(R of[12,40]){l=await overpass(`[out:json][timeout:20];nwr["amenity"="cinema"]["name"](around:${R*1000},${o[0].toFixed(3)},${o[1].toFixed(3)});out center tags 80;`);if(l.length>2)break}
+  const seen=new Set();return{place:p||'you',at:today(),r:R,cinemas:l.filter(e=>!e.tags.disused&&!e.tags['disused:amenity']).map(e=>({name:e.tags.name,area:e.tags['addr:city']||e.tags['addr:suburb']||e.tags['addr:street']||'',url:web((e.tags.website||e.tags['contact:website']||e.tags.url||'').replace(/^http:/,'https:')),km:Math.round(km(o[0],o[1],e.lat??e.center.lat,e.lon??e.center.lon)*10)/10})).sort((a,b)=>a.km-b.km).filter(c=>!seen.has(c.name)&&seen.add(c.name)).slice(0,20)}});
+ if(r?.none)return toast('That place wasn’t found. Try a nearby town.');if(!r)return;near=r;LS.set('near2',near);draw();if(from==='book'&&$('dlg').open){detail(cur);$('book')?.scrollIntoView()}}
+
+// ---- moving lists between devices: everything travels inside the link itself
+const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),un64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+const pack=()=>{const o={m:{},t:{}};for(const i in marks){const m=marks[i];if(!m.saved&&!m.watched&&!m.my)continue;o.m[i]=[m.saved?1:0,m.watched?1:0,m.my||0,m.at||0];const t=mem['t/'+i];if(t)o.t[i]=t}return b64(JSON.stringify(o))};
+const S=(v,n)=>typeof v==='string'?v.slice(0,n):'',N=(v,m)=>typeof v==='number'&&v>=0&&v<=m?v:null,names_=(v,n)=>Array.isArray(v)?v.map(x=>S(x,60)).filter(Boolean).slice(0,n):[];
+function bring(text){const c=(String(text).match(/lists=([\w-]+)/)||[])[1];let o;try{o=JSON.parse(un64(c))}catch{return toast('That isn’t a complete lists link.')}
+ const old={...mem},was={...marks};let n=0;
+ for(const[i,t]of Object.entries(o.t||{}))if(!cat.has(i)&&/^[\w-]{1,120}$/.test(i)&&S(t?.title,140)){const x={id:i,title:S(t.title,140),type:t.type==='show'?'show':'film',date:/^\d{4}-\d\d-\d\d$/.test(t.date)?t.date:'',genres:names_(t.genres,3),cast:names_(t.cast,8),director:S(t.director,120),about:S(t.about,600),why:S(t.why,600),wp:S(t.wp,200),poster:web(t.poster),pic:/^[\w-]{11}$/.test(t.pic)?t.pic:'',rt:N(t.rt,100),mc:N(t.mc,100),ra:N(t.ra,100),im:N(t.im,10),tvm:N(t.tvm,10),cs:WIKI.GRADE[t.cs]!=null?t.cs:null};put(x);store('t/'+i,x)}
+ for(const[i,m]of Object.entries(o.m||{})){if(!/^[\w-]{1,120}$/.test(i)||!Array.isArray(m)||(marks[i]?.at||0)>m[3])continue;const y=m[2]&&typeof m[2]==='object'?{r:N(m[2].r,10),date:S(m[2].date,10),where:S(m[2].where,120),note:S(m[2].note,2000)}:null;marks[i]={saved:!!m[0],watched:!!m[1],my:y,at:+m[3]||0};store('m/'+i,marks[i]);n++}
+ view=Object.values(o.m||{}).some(m=>m[0])?'saved':'watched';F=FS[slot()];draw();toast(n?`${n} title${n>1?'s':''} brought into your lists.`:'Your lists already had everything in that link.',n?()=>{for(const k in mem)delete mem[k];Object.assign(mem,old);LS.set('pending',mem);for(const k in marks)delete marks[k];Object.assign(marks,was);draw()}:null)}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!e.target.closest('#q'))$('sug').hidden=true;if(b&&act[b.dataset.a])act[b.dataset.a](b.dataset);else if(e.target===$('dlg')||e.target===$('fdlg'))e.target.close()});
 $('dlg').addEventListener('close',()=>{document.body.append($('toast'));$('player')?.remove();seenId=null;unhash()});
 $('dlg').addEventListener('scroll',spy,{passive:true});
 // a title's page has its own #address, so Back closes it and a link opens it
-const route=()=>{let i='';try{i=decodeURIComponent(location.hash.slice(1))}catch{}if(cat.has(i)){if(!$('dlg').open||cur!==i)detail(i)}else if($('dlg').open&&cur)$('dlg').close()};addEventListener('hashchange',route);
-document.addEventListener('error',e=>{const i=e.target,v=i.dataset?.pic;if(!v)return;const n=+(i.dataset.n||0)+1;i.dataset.n=n;if(IN||n>2)i.remove();else i.src=n===1?'https://i.ytimg.com/vi/'+v+'/mqdefault.jpg':'img/'+v+'.jpg'},true);
-document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.f;if(k==='near'){const v=$('place').value.trim();v?cinemas(v):$('place').focus()}else if(k==='book'){const v=$('bplace').value.trim();v?book(v):$('bplace').focus()}else if(k==='mine')keep();else if(k==='q'){$('sug').hidden=true;$('q').blur()}else if(k==='aq'){const b=$('p-actor').querySelector('[aria-pressed=false],[data-a=addactor]');$('aq').value.trim()&&b?.click()}else if(k==='actor'){const v=$('who').value.trim();v?deep(v):$('who').focus()}});
+const route=()=>{if(/^#lists=/.test(location.hash)){const h=location.hash;unhash();return bring(h)}let i='';try{i=decodeURIComponent(location.hash.slice(1))}catch{}if(cat.has(i)){if(!$('dlg').open||cur!==i)detail(i)}else if($('dlg').open&&cur)$('dlg').close()};addEventListener('hashchange',route);
+document.addEventListener('error',e=>{const i=e.target,v=i.dataset?.pic;if(i.className==='poster')return i.remove();if(!v)return;const n=+(i.dataset.n||0)+1;i.dataset.n=n;if(n>1)i.remove();else i.src='https://i.ytimg.com/vi/'+v+'/mqdefault.jpg'},true);
+document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.f;if(k==='near'){const v=$('place').value.trim();v?cinemas(v):$('place').focus()}else if(k==='book'){const v=$('bplace').value.trim();v?cinemas(v,'book'):$('bplace').focus()}else if(k==='mine')keep();else if(k==='bring')bring($('bring').value);else if(k==='q'){$('sug').hidden=true;$('q').blur()}else if(k==='aq'){const b=$('p-actor').querySelector('[aria-pressed=false],[data-a=addactor]');$('aq').value.trim()&&b?.click()}else if(k==='actor'){const v=$('who').value.trim();v?deep(v):$('who').focus()}});
 document.addEventListener('input',e=>{const k=e.target.id;if(k.startsWith('my-'))draft(k.slice(3),e.target.value);if(k==='aq')panel();if(['q','from','to'].includes(k)){setF({...F,[k]:e.target.value,...(k==='q'?{by:'all'}:{})});draw();if(k==='q')suggest()}});
 document.addEventListener('change',e=>{if(e.target.id==='sort'){F.sort=e.target.value;draw()}});
 
 $('q').addEventListener('focus',suggest);
 document.addEventListener('keydown',e=>{const o=$('sug');if(o.hidden)return;if(e.key==='Escape'){e.preventDefault();$('q').focus();o.hidden=true}else if(/^Arrow(Down|Up)$/.test(e.key)&&e.target.closest('#search')){e.preventDefault();const b=[...o.children],i=b.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1);(b[i]||$('q')).focus()}});
 const wide=matchMedia('(min-width:960px)'),place=()=>{if(wide.matches&&$('fdlg').open)$('fdlg').close();$(wide.matches?'side':'fslot').append($('fil'))};wide.addEventListener('change',place);place();
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({F,view,D,picked:[...picked],place:$('place')?.value,who:$('who')?.value}));
-const start=d=>{if(d?.F){view=d.view||view;setF(d.F);picking=!!d.picked?.length;(d.picked||[]).forEach(i=>picked.add(i))}draw();if(d?.D?.id&&cat.has(d.D.id)){D=d.D;detail(D.id)}if(d?.place&&$('place'))$('place').value=d.place;if(d?.who&&$('who'))$('who').value=d.who};
-draw();route();hot?.ready?hot.ready(start):hot?.data&&start(hot.data);
-
-// ---- connect
-const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
-use('sample').then(async s=>{sample=s;if(!s){canSearch=false;return}try{canSearch=!!(await s.limits()).webSearch}catch{canSearch=true}});
-Promise.all([use('db'),use('user')]).then(async([db,user])=>{if(!db||!user)return;const id=await user.id();if(!id)return;
- titles=db.collection('data/users/'+id+'/lists/titles');saves=db.collection('data/users/'+id);
- const soft=()=>{const a=document.activeElement;if(a&&(a.id==='place'||a.id==='who'))return;draw()};
- titles.onSnapshot(s=>{s.docs.forEach(d=>put({...d.data(),id:d.id}));overlay();soft()},()=>{});
- saves.onSnapshot(s=>{s.docs.forEach(d=>marks[d.id]=d.data());overlay();soft()},()=>toast('Couldn’t load your saved lists. Changes are kept on this device.'));
- flush()}).catch(()=>{});
+// the daily catalogue: replaces older facts, but never your lists
+async function load(fresh){try{const r=await fetch('data/titles.json',{cache:fresh?'reload':'no-cache'});if(!r.ok)throw 0;const j=await r.json();for(const t of j.titles)if(/^[\w-]+$/.test(t.id))put(t);updated=j.updated;$('stamp').textContent=`Last gathered ${nice(updated)}.`;overlay();return true}catch{return false}}
+draw();load().then(()=>{draw();if($('dlg').open&&cur&&D.id!==cur&&!$('player')?.querySelector('iframe'))detail(cur);route()});
 }
