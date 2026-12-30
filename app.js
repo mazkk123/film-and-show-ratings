@@ -236,10 +236,15 @@ function keep(){const i=cur,o=my(cat.get(i))||{},d=D.id===i?D:{},g=k=>d[k]??o[k]
 // ---- cinemas from OpenStreetMap
 const km=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
 async function overpass(q){for(const h of['https://overpass-api.de','https://overpass.private.coffee'])try{const r=await fetch(h+'/api/interpreter?data='+enc(q));if(r.ok)return(await r.json()).elements}catch{}throw Error('map')}
+// cinemas within R km; the second service is a backup for when the first is down
+async function nearby([y,x],R){const dy=R/111,dx=dy/Math.max(.2,Math.cos(y*Math.PI/180));
+ try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=cinema&bounded=1&limit=40&extratags=1&addressdetails=1&viewbox=${[x-dx,y+dy,x+dx,y-dy].map(n=>n.toFixed(3))}`);if(!r.ok)throw 0;
+  return(await r.json()).filter(e=>e.type==='cinema'&&e.name).map(e=>{const a=e.address||{},t=e.extratags||{};return{name:e.name,area:uniq([a.suburb||a.neighbourhood||a.village||'',a.city||a.town||''].filter(Boolean)).join(', '),url:t.website||t['contact:website']||t.url,lat:+e.lat,lon:+e.lon}})}
+ catch{return(await overpass(`[out:json][timeout:20];nwr["amenity"="cinema"]["name"](around:${R*1000},${y.toFixed(3)},${x.toFixed(3)});out center tags 80;`)).map(e=>({name:e.tags.name,area:e.tags['addr:city']||e.tags['addr:street']||'',url:e.tags.website||e.tags['contact:website'],lat:e.lat??e.center.lat,lon:e.lon??e.center.lon}))}}
 async function cinemas(p,from,at){if(p){region=p;LS.set('region',p)}
  const r=await run(`Finding cinemas near ${p||'you'}.`,async()=>{let o=at;if(!o){const g=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+enc(p))).json();if(!g.length)return{none:true};o=[+g[0].lat,+g[0].lon]}
-  let l=[],R=0;for(R of[12,40]){l=await overpass(`[out:json][timeout:20];nwr["amenity"="cinema"]["name"](around:${R*1000},${o[0].toFixed(3)},${o[1].toFixed(3)});out center tags 80;`);if(l.length>2)break}
-  const seen=new Set();return{place:p||'you',at:today(),r:R,cinemas:l.filter(e=>!e.tags.disused&&!e.tags['disused:amenity']).map(e=>({name:e.tags.name,area:e.tags['addr:city']||e.tags['addr:suburb']||e.tags['addr:street']||'',url:web((e.tags.website||e.tags['contact:website']||e.tags.url||'').replace(/^http:/,'https:')),km:Math.round(km(o[0],o[1],e.lat??e.center.lat,e.lon??e.center.lon)*10)/10})).sort((a,b)=>a.km-b.km).filter(c=>!seen.has(c.name)&&seen.add(c.name)).slice(0,20)}});
+  let l=[],R=0;for(R of[12,40]){await WIKI.wait(1100);l=await nearby(o,R);if(l.length>2)break}
+  const seen=new Set();return{place:p||'you',at:today(),r:R,cinemas:l.map(c=>({name:c.name,area:c.area,url:web((c.url||'').replace(/^http:/,'https:')),km:Math.round(km(o[0],o[1],c.lat,c.lon)*10)/10})).filter(c=>c.km<=R).sort((a,b)=>a.km-b.km).filter(c=>!seen.has(c.name+c.area)&&seen.add(c.name+c.area)).slice(0,20)}});
  if(r?.none)return toast('That place wasn’t found. Try a nearby town.');if(!r)return;near=r;LS.set('near2',near);draw();if(from==='book'&&$('dlg').open){detail(cur);$('book')?.scrollIntoView()}}
 
 // ---- moving lists between devices: everything travels inside the link itself
