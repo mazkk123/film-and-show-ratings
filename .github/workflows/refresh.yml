@@ -22,15 +22,21 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/build.mjs
-      - name: Index the artwork for the camera
-        continue-on-error: true
-        run: npm i --no-save --no-package-lock sharp@0.34 && node scripts/looks.mjs
       - name: Save the new catalogue
         run: |
+          cat > save.sh <<'END'
+          set -e
           git add data
           git diff --cached --quiet && exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Refresh titles and scores"
+          git commit -m "$1"
           git pull --rebase -X theirs
           git push
+          END
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash save.sh "Refresh titles and scores"
+      - name: Index the artwork for the camera
+        continue-on-error: true
+        timeout-minutes: 15
+        run: npm i --no-save --no-package-lock sharp@0.34 && node scripts/looks.mjs
+      - run: bash save.sh "Index new artwork"
