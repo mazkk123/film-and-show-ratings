@@ -103,21 +103,46 @@ ul{margin:0;padding-left:20px}
 .rank{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:6px}
 .stick{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 18px;z-index:2}.stick.acts>*{flex:1 1 0;font-size:15px}.stick .pri{flex-grow:1.5!important}
 footer{color:var(--mute);font-size:14px;margin-top:28px;max-width:75ch;display:grid;gap:8px}
+.card{grid-template-columns:96px minmax(0,1fr)}.pb{all:unset;cursor:pointer;display:block}.pb:focus-visible{outline:3px solid var(--aud)}
+.pos{position:relative;display:block;aspect-ratio:2/3;border-radius:6px;overflow:hidden;color:#fff}.pos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pos .ph{font-size:18px;padding:6px}
+#camgo{position:absolute;right:1px;top:1px;width:46px;height:42px;min-height:0;padding:0;border:0;background:none;color:var(--act)}#search #q{padding-right:50px}#q::-webkit-search-cancel-button{margin-right:2px}
+.types{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}.types button{border:0;border-radius:0;background:none;color:var(--ink);border-bottom:3px solid transparent;padding:6px 12px}.types [aria-pressed=true]{border-color:var(--red);color:var(--act)}.types small{font-weight:500;color:var(--mute)}
+#cmpbar{position:fixed;z-index:5;inset:auto 0 58px;background:var(--ink);color:var(--bg);padding:8px 0}#cmpbar .row{flex-wrap:nowrap}#cmpn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}#cmpbar button{color:var(--ink);flex:none}#cmpbar .plain{color:var(--bg)}@media(min-width:960px){#cmpbar{bottom:0}}
+body:has(#cmpbar:not([hidden])) #toast,body:has(#sel:not([hidden])) #toast{bottom:134px}.cmpr{margin-top:10px}
+.cmp h2{padding-right:50px}.cmp table{width:100%;table-layout:fixed;border-collapse:collapse}.cmp thead th{vertical-align:top;padding:0 5px 10px;font-weight:700;line-height:1.25}.cmp thead .pb{width:100%}.cmp thead .pb>span:last-child{display:block;margin-top:6px}.cmp thead .pos{max-width:150px;margin:auto}.cmp thead .m{display:block}.cmp thead th{overflow-wrap:anywhere;hyphens:auto}@media(max-width:600px){.cmp table[style*="4"] thead{font-size:13px}}.cmp thead .plain{padding:4px;font-size:14px}
+.cmp tbody th{text-align:left;font-size:14px;color:var(--mute);font-weight:500;padding:10px 5px 0;border-top:1px solid var(--line)}.cmp td{text-align:center;padding:2px 5px 10px;vertical-align:top;font-size:14px;overflow-wrap:anywhere}.cmp td b{display:block;font:400 32px/1 "League Gothic",Impact,sans-serif}.cmp .big td b{font-size:58px}.cmp td small{display:block;font-size:13px;font-weight:700}
+#cam{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;background:#120a0c;color:#fff;overflow:hidden}#cam[open]{display:flex;flex-direction:column}#camv,#campic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#campic{object-fit:contain}
+.ctop{position:relative;display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:#120a0cb0}.ctop h2{font-size:18px;flex:1}.ctop button,.cact button{background:#120a0cb0;color:#fff;border-color:#ffffff90}.ctop button:first-child{width:44px;padding:0;font-size:26px;font-weight:400}#cam #camlight[aria-pressed=true]{background:#fffaf0;color:#1c0c10}
+#camframe{position:relative;flex:1;min-height:0;display:grid;place-items:center;padding:14px 30px}#camframe i{display:block;height:100%;max-width:100%;aspect-ratio:2/3;border:5px solid #fffaf0;border-radius:8px;outline:4px dotted #ffe9b8;outline-offset:-5px;box-shadow:0 0 0 100vmax #120a0c70}
+#camsay{position:relative;text-align:center;font-weight:700;font-size:17px;padding:8px 18px}.cact{position:relative;display:grid;grid-template-columns:1fr 76px 1fr;gap:12px;align-items:center;padding:6px 14px 4px}#shutter{width:72px;height:72px;border-radius:50%;background:#fffaf0;border:5px solid var(--red);outline:3px solid #fffaf0;grid-column:2;grid-row:1}.cact [data-a=camchoose]{grid-column:1;grid-row:1}#camcmp,.camtake{grid-column:3;grid-row:1}#camcmp{background:#fffaf0;color:#1c0c10}.camtake{display:none}
+.cpriv{position:relative;text-align:center;font-size:13px;padding:4px 14px max(10px,env(safe-area-inset-bottom))}
+#camout{position:relative;background:var(--bg);color:var(--ink);overflow-y:auto}#camout:empty{display:none}#camout>*{margin:12px 16px}.hits{display:grid;gap:10px}.hit{display:grid;gap:10px}.hit.big{border-bottom:1px solid var(--line);padding-bottom:12px}.hit.big:last-child{border:0;padding:0}.hh{display:grid;grid-template-columns:72px 1fr auto;gap:12px}.hit h3{font-size:20px;line-height:1.2}button.hit{grid-template-columns:44px 1fr auto;text-align:left;font-weight:500;padding:6px 12px 6px 6px;line-height:1.3}button.hit>b{font:400 30px/1 "League Gothic",Impact,sans-serif}button.hit .ph{font-size:10px}.wide{width:calc(100% - 32px)}#camout .find{align-items:end}
+#cam[data-mode=found],#cam[data-mode=none]{justify-content:flex-end}#cam:is([data-mode=found],[data-mode=none]) :is(#camframe,.cact,.cpriv){display:none}#cam:is([data-mode=found],[data-mode=none]) .ctop{position:absolute;inset:0 0 auto}#cam:is([data-mode=found],[data-mode=none]) #camsay{margin-top:auto;background:#120a0cb0}#cam:is([data-mode=found],[data-mode=none]) #camout{max-height:66dvh;border-radius:14px 14px 0 0;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#cam[data-mode=work] #shutter{opacity:.5}#cam[data-mode=blocked] :is(#shutter,#camframe){display:none}#cam[data-mode=blocked]{justify-content:center}#cam[data-mode=blocked] .ctop{position:absolute;inset:0 0 auto}#cam[data-mode=blocked] .cact{grid-template-columns:1fr 1fr}#cam[data-mode=blocked] .camtake{display:inline-flex;grid-column:2}#cam[data-mode=blocked] #camsay{max-width:36ch;margin:auto auto 10px;margin-top:0}
+@media(prefers-reduced-motion:no-preference){#cam[data-mode=live] #camframe i{animation:look 1.8s ease-in-out infinite}@keyframes look{50%{outline-color:#ffe9b840}}}
+@media(min-width:760px){#camout{width:min(560px,100%);margin:0 auto}#cam .cact{width:min(560px,100%);margin:0 auto}#camsay{width:100%}}
 </style></head><body>
 <header><div class="wrap top"><h1>Film and show ratings</h1><button id="refresh" data-a="refresh">Get latest</button></div></header>
 <nav id="nav" aria-label="Sections"></nav>
-<div id="search"><form class="wrap find" data-f="q"><div class="box"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search films, shows, actors" aria-label="Search titles, actors, categories and directors"><div id="sug" hidden></div></div><button type="button" id="fopen" data-a="fopen">Filters</button></form></div>
-<div id="home"><div class="wrap"><h2>Best films of the year</h2><div class="sign" id="sign"></div></div></div>
+<div id="search"><form class="wrap find" data-f="q"><div class="box"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search films, shows, actors" aria-label="Search titles, actors, categories and directors"><button type="button" id="camgo" data-a="scan" aria-label="Scan a poster with the camera"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h3.5L9 4.5h6L16.5 7H20v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button><div id="sug" hidden></div></div><button type="button" id="fopen" data-a="fopen">Filters</button></form></div>
+<div id="home"><div class="wrap"><h2>Best films of the past year</h2><div class="sign" id="sign"></div></div></div>
 <div id="busy" role="status" hidden><div class="wrap row"><span id="busyt"></span><button data-a="stop">Stop</button></div></div>
 <div class="wrap" id="page"><aside id="side" aria-label="Filters"></aside>
 <main>
 <div id="view"></div>
 <footer><p><b>How the score works.</b> Critics is the average of Rotten Tomatoes and Metacritic. Audience is the average of whichever of these exist: the Rotten Tomatoes audience score, IMDb, TVmaze and CinemaScore. The overall score is halfway between the two, plus half a point per award won, up to 3. If one side has no scores yet, the other is used alone and marked.</p>
-<p>New titles and scores are gathered every day. <span id="stamp"></span> Your lists and diary stay in this browser.</p>
+<p>New titles and scores are gathered every day. <span id="stamp"></span> Your lists and diary stay in this browser. Pictures you scan are recognised on your device and never uploaded.</p>
 <p>Facts, scores and summaries come from <a href="https://www.wikipedia.org/">Wikipedia</a> (CC BY-SA) and <a href="https://www.wikidata.org/">Wikidata</a>; show ratings and artwork from <a href="https://www.tvmaze.com/">TVmaze</a> (CC BY-SA); cinemas © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Trailers, stills and posters belong to their studios.</p></footer>
 </main></div>
 <div id="sel" hidden><div class="wrap row"><span id="seln" role="status"></span><button data-a="bsave" data-n="1">Save</button><button data-a="bwatch" data-n="1">Mark seen</button><button data-a="compare" data-n="2">Compare</button><button data-a="bclear">Done</button></div></div>
+<div id="cmpbar" hidden><div class="wrap row"><span id="cmpn"></span><button data-a="docompare">Compare</button><button class="plain" data-a="cclear">Clear</button></div></div>
 <div id="toast" role="status" hidden></div>
+<dialog id="cam" aria-label="Scan a poster" data-mode="live"><video id="camv" playsinline muted autoplay></video><img id="campic" alt="Your photo" hidden>
+<div class="ctop"><button data-a="camclose" aria-label="Close the camera">×</button><h2>Scan a poster</h2><button id="camlight" data-a="camlight" aria-pressed="false" hidden>Light</button></div>
+<div id="camframe" aria-hidden="true"><i></i></div><p id="camsay" role="status"></p>
+<div class="cact"><button data-a="camchoose">Choose a photo</button><button id="shutter" data-a="shutter" aria-label="Scan now"></button><button class="camtake" data-a="camtake">Take a photo</button><button id="camcmp" data-a="docompare" hidden>Compare</button></div>
+<div id="camout"></div><p class="cpriv">Photos stay on your device.</p>
+<input type="file" id="camfile" accept="image/*" hidden><input type="file" id="camshot" accept="image/*" capture="environment" hidden></dialog>
 <dialog id="fdlg" aria-label="Filters"><div id="fslot"><div id="fil">
 <div class="fh"><h2>Filters</h2><button class="plain" id="fclear" data-a="clearf">Clear all</button></div>
 <section><h3>Type</h3><div class="seg" id="p-kind" role="group" aria-label="Type"></div></section>
@@ -131,5 +156,6 @@ footer{color:var(--mute);font-size:14px;margin-top:28px;max-width:75ch;display:g
 <dialog id="dlg" aria-label="Details"></dialog>
 <script src="seed.js"></script>
 <script src="wiki.js"></script>
+<script src="scan.js"></script>
 <script src="app.js"></script>
 </body></html>
